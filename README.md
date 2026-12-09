@@ -111,7 +111,8 @@ to `settings.json` in `$XDG_CONFIG_HOME/turbotoot` (usually
 `~/.config/turbotoot`). That directory holds the last instance, the account
 names and the credentials that each instance issued to turbotoot, but no
 tokens. Tokens are only ever sent to the instance they belong to, never to
-other instances or to the hosts that serve images.
+other instances or to the hosts that serve images. After you rebuild
+turbotoot, macOS may ask whether it can use its keychain item again.
 
 To use an access token you created yourself (Preferences > Development on your
 instance), put it in the environment. It is used for the `--instance` server
