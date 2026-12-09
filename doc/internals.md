@@ -31,7 +31,9 @@ tools/     Generators for the Unicode tables, sample data and pixel art, and
   `POST /api/v1/apps` once per instance, and the page at `/oauth/authorize`
   shows a code that `/oauth/token` exchanges for an access token. A `Connector`
   does this and remembers the results, with the token in a `SecretStore`: the
-  macOS keychain, the Secret Service on Linux when built with libsecret, or
+  macOS keychain (through `/usr/bin/security`, so that rebuilds, which get a
+  new ad hoc code signature, can still read it without asking), the Secret
+  Service on Linux when built with libsecret, or
   `tokens.json` (readable only by you) next to `settings.json` in
   `$XDG_CONFIG_HOME/turbotoot`. Tokens are only ever sent to the instance they
   belong to, never to other instances or to the hosts that serve images.

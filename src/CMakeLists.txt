@@ -44,7 +44,6 @@ target_link_libraries(turbotoot_platform
   PRIVATE turbotoot_warnings)
 if(APPLE)
   target_sources(turbotoot_platform PRIVATE platform/keychain.cpp)
-  target_link_libraries(turbotoot_platform PRIVATE "-framework Security" "-framework CoreFoundation")
 elseif(WIN32)
   target_link_libraries(turbotoot_platform PRIVATE shell32)
 elseif(TURBOTOOT_LIBSECRET_FOUND)

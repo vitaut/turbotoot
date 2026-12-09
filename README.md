@@ -114,8 +114,8 @@ To use an access token of your own, set `TURBOTOOT_ACCESS_TOKEN` and pass
 
 - This is an early version. Live updates over the streaming API and a disk
   cache for images are planned for a future release.
-- After you rebuild turbotoot, macOS may ask whether it can use its keychain
-  item again. This is normal.
+- If you signed in with an earlier build, macOS asks once whether "security"
+  may use the saved token. Choose Always Allow, or sign out and sign in again.
 - Octants need a terminal that knows Unicode 16. Edit > Preferences shows a
   preview of each kind of block, so you can see what your terminal draws.
 
