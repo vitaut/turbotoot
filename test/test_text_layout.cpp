@@ -73,6 +73,8 @@ TEST_CASE("prefixFitting stops at grapheme boundaries") {
 }
 
 TEST_CASE("truncate appends an ellipsis only when text is cut") {
+  // Not POSIX truncate() from <unistd.h>, which glibc declares globally.
+  using turbotoot::text::truncate;
   CHECK(truncate("hello", 5) == "hello");
   CHECK(truncate("hello world", 8) == "hello w\u2026");
   CHECK(truncate("\u65E5\u672C\u8A9E", 5) == "\u65E5\u672C\u2026");

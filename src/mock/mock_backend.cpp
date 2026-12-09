@@ -132,7 +132,7 @@ MockBackend::MockBackend(MockOptions options) : options_(options) {
 
   auto track = [this](const std::string& id) {
     if (!id.empty() && std::all_of(id.begin(), id.end(), strings::isAsciiDigit))
-      lastId_ = std::max(lastId_, std::stoull(id));
+      lastId_ = std::max<std::uint64_t>(lastId_, std::stoull(id));
   };
   for (const auto& [kind, statuses] : timelines_) {
     for (const Status& s : statuses) {
