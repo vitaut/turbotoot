@@ -57,14 +57,30 @@ FALLBACK_FONTS = [
 ]
 
 
+MODIFIERS = {"Shift": 1, "Alt": 2, "Ctrl": 4}
+
+
 def key_bytes(name):
     if name in KEYS:
         return KEYS[name].encode()
-    if name.startswith("Alt+") and len(name) == 5:
-        return b"\x1b" + name[4].lower().encode()
-    if name.startswith("Ctrl+") and len(name) == 6:
-        return bytes([ord(name[5].upper()) - 64])
-    raise SystemExit(f"unknown key {name!r}")
+    *modifiers, base = name.split("+")
+    if not all(m in MODIFIERS for m in modifiers) or not modifiers:
+        raise SystemExit(f"unknown key {name!r}")
+    if len(base) == 1:
+        if modifiers == ["Alt"]:
+            return b"\x1b" + base.lower().encode()
+        if modifiers == ["Ctrl"]:
+            return bytes([ord(base.upper()) - 64])
+    if base not in KEYS or not KEYS[base].startswith("\x1b"):
+        raise SystemExit(f"unknown key {name!r}")
+    # xterm encodes modifiers as an extra parameter: 1 + Shift(1) + Alt(2) + Ctrl(4).
+    code = 1 + sum(MODIFIERS[m] for m in modifiers)
+    sequence = KEYS[base]
+    if sequence.startswith("\x1bO"):
+        return f"\x1b[1;{code}{sequence[2]}".encode()
+    if sequence.endswith("~"):
+        return f"{sequence[:-1]};{code}~".encode()
+    return f"\x1b[1;{code}{sequence[-1]}".encode()
 
 
 def colour(value, default, bold=False):
@@ -99,6 +115,13 @@ class Fonts:
         return self.main
 
 
+class TerminalScreen(pyte.Screen):
+    def set_margins(self, *args, **kwargs):
+        # "CSI ? Pm r" restores DEC private modes on exit; it is not a margin change.
+        if not kwargs.get("private"):
+            super().set_margins(*args)
+
+
 def run(binary, arguments, columns, rows, script):
     master, slave = os.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
@@ -107,7 +130,7 @@ def run(binary, arguments, columns, rows, script):
     process = subprocess.Popen([binary, *arguments], stdin=slave, stdout=slave, stderr=slave,
                                env=env, start_new_session=True)
     os.close(slave)
-    screen = pyte.Screen(columns, rows)
+    screen = TerminalScreen(columns, rows)
     stream = pyte.ByteStream(screen)
 
     def pump(seconds):

@@ -38,6 +38,7 @@ class EmojiGrid : public TView {
   void setShowImages(bool show);
   const mastodon::CustomEmoji* selected() const;
   std::size_t matchCount() const { return matches_.size(); }
+  bool showsImages() const { return images_; }
 
   void draw() override;
   void handleEvent(TEvent& event) override;

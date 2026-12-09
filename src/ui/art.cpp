@@ -17,8 +17,11 @@ void drawArtRow(TDrawBuffer& buffer, int x, const image::HalfBlockArt& art, int 
                 vga::Color background) {
   for (int column = 0; column < art.columns(); ++column) {
     const auto cell = art.cell(column, row, background);
-    buffer.moveStr(static_cast<ushort>(x + column), cell.glyph,
-                   attr(cell.foreground, cell.background));
+    // Turbo Vision treats the BIOS attribute 0 (black on black) as "keep the
+    // current colour", so solid black is drawn as a space instead.
+    const bool black = cell.foreground == vga::Black && cell.background == vga::Black;
+    buffer.moveStr(static_cast<ushort>(x + column), black ? " " : cell.glyph,
+                   black ? attr(vga::White, vga::Black) : attr(cell.foreground, cell.background));
   }
 }
 
