@@ -3,6 +3,9 @@
 #include <doctest.h>
 
 #include <cstdint>
+#include <optional>
+#include <tuple>
+#include <vector>
 
 using namespace turbotoot;
 using namespace turbotoot::image;
@@ -33,27 +36,17 @@ TEST_CASE("nearest maps colours onto the VGA palette") {
   CHECK(vga::nearest({180, 180, 180}) == vga::LightGray);
 }
 
-TEST_CASE("the mode 13h palette") {
-  for (std::size_t i = 0; i < vga::palette.size(); ++i) CHECK(vga::palette256[i] == vga::palette[i]);
-  CHECK(vga::palette256[16] == vga::Rgb{0, 0, 0});
-  CHECK(vga::palette256[31] == vga::Rgb{255, 255, 255});
-  CHECK(vga::palette256[32] == vga::Rgb{0, 0, 255});
-  CHECK(vga::palette256[40] == vga::Rgb{255, 0, 0});
-  CHECK(vga::palette256[42] == vga::Rgb{255, 125, 0});
-  CHECK(vga::palette256[44] == vga::Rgb{255, 255, 0});
-  CHECK(vga::palette256[48] == vga::Rgb{0, 255, 0});
-  CHECK(vga::palette256[52] == vga::Rgb{0, 255, 255});
-  CHECK(vga::palette256[104] == vga::Rgb{0, 0, 113});
-  CHECK(vga::palette256[112] == vga::Rgb{113, 0, 0});
-  CHECK(vga::palette256[247] == vga::Rgb{45, 49, 65});
-  for (std::size_t i = 248; i < 256; ++i) CHECK(vga::palette256[i] == vga::Rgb{});
-}
-
-TEST_CASE("nearest256 finds colours the text mode palette lacks") {
-  for (const vga::Rgb& color : vga::palette256) CHECK(vga::palette256[vga::nearest256(color)] == color);
-  CHECK(vga::nearest256(vga::palette[vga::Yellow]) == vga::Yellow);
-  CHECK(vga::nearest256({250, 128, 5}) == 42);
-  CHECK(vga::nearest256({120, 120, 120}) >= 16);
+TEST_CASE("dac keeps 6 bits per channel") {
+  for (const vga::Rgb& color : vga::palette) CHECK(vga::dac(color) == color);
+  CHECK(vga::dac({1, 2, 3}) == vga::Rgb{0, 0, 4});
+  CHECK(vga::dac({250, 128, 5}) == vga::Rgb{251, 130, 4});
+  int levels = 0;
+  for (int v = 0; v < 256; ++v) {
+    const vga::Rgb once = vga::dac({std::uint8_t(v), 0, 0});
+    CHECK(vga::dac(once) == once);
+    if (v == 0 || once != vga::dac({std::uint8_t(v - 1), 0, 0})) ++levels;
+  }
+  CHECK(levels == 64);
 }
 
 TEST_CASE("decode reads PNG pixels as RGBA") {
@@ -89,12 +82,42 @@ TEST_CASE("resample averages by covered area and ignores transparent colour") {
   CHECK(big.at(7, 1) == Rgba{10, 20, 30, 255});
 }
 
+TEST_CASE("resample averages in linear light") {
+  Image stripes = solid(2, 1, {255, 255, 255, 255});
+  stripes.pixels[1] = {0, 0, 0, 255};
+  // Half the light of white, which is brighter than sRGB 128.
+  CHECK(resample(stripes, 1, 1).at(0, 0) == Rgba{188, 188, 188, 255});
+}
+
 TEST_CASE("fit keeps the aspect ratio and never upscales") {
   const Image wide = fit(solid(400, 200, {1, 2, 3, 255}), 32, 32);
   CHECK(wide.width == 32);
   CHECK(wide.height == 16);
   const Image small = fit(solid(8, 8, {1, 2, 3, 255}), 32, 32);
   CHECK(small.width == 8);
+}
+
+TEST_CASE("block glyphs") {
+  CHECK(blockGlyph(Blocks::Halves, 1) == "\u2580");
+  CHECK(blockGlyph(Blocks::Halves, 2) == "\u2584");
+  CHECK(blockGlyph(Blocks::Quadrants, 9) == "\u259A");
+  CHECK(blockGlyph(Blocks::Quadrants, 14) == "\u259F");
+  CHECK(blockGlyph(Blocks::Sextants, 1) == "\U0001FB00");
+  CHECK(blockGlyph(Blocks::Sextants, 21) == "\u258C");
+  CHECK(blockGlyph(Blocks::Sextants, 22) == "\U0001FB14");
+  CHECK(blockGlyph(Blocks::Sextants, 62) == "\U0001FB3B");
+  CHECK(blockGlyph(Blocks::Octants, 4) == "\U0001CD00");
+  CHECK(blockGlyph(Blocks::Octants, 0x0F) == "\u2580");
+  CHECK(blockGlyph(Blocks::Octants, 0xC0) == "\u2582");
+  CHECK(blockGlyph(Blocks::Octants, 254) == "\U0001CDE5");
+  CHECK(blockGlyph(Blocks::Octants, 0x01).empty());
+  for (const Blocks blocks : {Blocks::Halves, Blocks::Quadrants, Blocks::Sextants, Blocks::Octants}) {
+    const auto [columns, rows] = pixelsPerCell(blocks);
+    const unsigned full = (1u << (columns * rows)) - 1;
+    CHECK(blockGlyph(blocks, full + 1).empty());
+    for (unsigned pattern = 0; pattern <= full; ++pattern)
+      CHECK((!blockGlyph(blocks, pattern).empty() || !blockGlyph(blocks, full & ~pattern).empty()));
+  }
 }
 
 TEST_CASE("rasterize turns pixel pairs into half blocks") {
@@ -104,78 +127,164 @@ TEST_CASE("rasterize turns pixel pairs into half blocks") {
   art.pixels[3] = {255, 255, 255, 255}; // (1,1) white
   art.pixels[4] = {170, 0, 0, 255};     // (0,2) red
   art.pixels[6] = {170, 0, 0, 255};     // (0,3) red
-  const HalfBlockArt cells = rasterize(art, 2, 2, Palette::Text);
+  const vga::Rgb cyan = vga::palette[vga::Cyan];
+  const BlockArt cells = rasterize(art, 2, 2, Blocks::Halves, Palette::Text, cyan);
   REQUIRE(cells.columns() == 2);
   REQUIRE(cells.rows() == 2);
 
-  const auto topLeft = cells.cell(0, 0, vga::Black);
+  const auto& topLeft = cells.cell(0, 0);
   CHECK(topLeft.glyph == "\u2580");
-  CHECK(topLeft.foreground == vga::Yellow);
-  CHECK(topLeft.background == vga::Blue);
+  CHECK(topLeft.foreground == vga::palette[vga::Yellow]);
+  CHECK(topLeft.background == vga::palette[vga::Blue]);
 
-  const auto topRight = cells.cell(1, 0, vga::Cyan);
+  const auto& topRight = cells.cell(1, 0);
   CHECK(topRight.glyph == "\u2584");
-  CHECK(topRight.foreground == vga::White);
-  CHECK(topRight.background == vga::Cyan);
+  CHECK(topRight.foreground == vga::palette[vga::White]);
+  CHECK(topRight.background == cyan);
 
-  const auto bottomLeft = cells.cell(0, 1, vga::Black);
+  const auto& bottomLeft = cells.cell(0, 1);
   CHECK(bottomLeft.glyph == "\u2588");
-  CHECK(bottomLeft.foreground == vga::Red);
+  CHECK(bottomLeft.foreground == vga::palette[vga::Red]);
 
-  const auto empty = cells.cell(1, 1, vga::Magenta);
+  const auto& empty = cells.cell(1, 1);
   CHECK(empty.glyph == " ");
-  CHECK(empty.background == vga::Magenta);
+  CHECK(empty.background == cyan);
 }
 
 TEST_CASE("rasterize puts the brighter colour in the foreground") {
   Image art = solid(1, 2, {});
   art.pixels[0] = {0, 0, 170, 255};    // Dark blue on top.
   art.pixels[1] = {255, 255, 85, 255};  // Yellow below.
-  const auto cell = rasterize(art, 1, 1, Palette::Text).cell(0, 0, vga::Black);
+  const auto cell = rasterize(art, 1, 1, Blocks::Halves, Palette::Text, {}).cell(0, 0);
   CHECK(cell.glyph == "\u2584");
-  CHECK(cell.foreground == vga::Yellow);
-  CHECK(cell.background == vga::Blue);
+  CHECK(cell.foreground == vga::palette[vga::Yellow]);
+  CHECK(cell.background == vga::palette[vga::Blue]);
 }
 
-TEST_CASE("rasterize centres images that do not fill the box") {
-  const HalfBlockArt cells = rasterize(solid(16, 16, {255, 255, 255, 255}), 8, 2, Palette::Mode13h);
+TEST_CASE("fitPixels centres images that do not fill the box") {
+  const Pixels pixels = fitPixels(solid(16, 16, {255, 255, 255, 255}), 8, 2, Blocks::Halves);
   // A square image in an 8x4 pixel box becomes 4x4 pixels starting at column 2.
-  CHECK(cells.pixel(1, 0) == HalfBlockArt::transparent);
-  CHECK(cells.pixel(2, 0) == vga::White);
-  CHECK(cells.pixel(5, 3) == vga::White);
-  CHECK(cells.pixel(6, 3) == HalfBlockArt::transparent);
-  CHECK(rasterize(Image{}, 8, 4, Palette::Mode13h).empty());
+  REQUIRE(pixels.width == 8);
+  REQUIRE(pixels.height == 4);
+  CHECK_FALSE(pixels.at(1, 0));
+  CHECK(pixels.at(2, 0) == vga::Rgb{255, 255, 255});
+  CHECK(pixels.at(5, 3) == vga::Rgb{255, 255, 255});
+  CHECK_FALSE(pixels.at(6, 3));
+  CHECK(rasterize(Image{}, 8, 4, Blocks::Halves, Palette::Dac, {}).empty());
 }
 
-TEST_CASE("rasterize can use all 256 colours") {
+TEST_CASE("fitPixels keeps pictures square with every kind of block") {
+  // Square pictures in a 10x5 cell box, whose cells are twice as tall as wide.
+  const Image photo = solid(30, 30, {1, 2, 3, 255});
+  for (const auto& [blocks, width, height] : {std::tuple{Blocks::Halves, 10, 10},
+                                              std::tuple{Blocks::Quadrants, 20, 10},
+                                              std::tuple{Blocks::Sextants, 20, 15},
+                                              std::tuple{Blocks::Octants, 20, 20}}) {
+    const Pixels pixels = fitPixels(photo, 10, 5, blocks);
+    CHECK(pixels.width == width);
+    CHECK(pixels.height == height);
+    CHECK(pixels.at(0, 0));
+    CHECK(pixels.at(width - 1, height - 1));
+  }
+}
+
+TEST_CASE("pictures use the colours of the DAC") {
   Image art = solid(1, 2, {});
   art.pixels[0] = {250, 128, 5, 255};   // Orange, which text mode lacks.
   art.pixels[1] = {255, 255, 85, 255};  // Yellow.
-  const auto cell = rasterize(art, 1, 1, Palette::Mode13h).cell(0, 0, vga::Blue);
+  const auto cell = rasterize(art, 1, 1, Blocks::Halves, Palette::Dac, {}).cell(0, 0);
   CHECK(cell.glyph == "\u2580");
-  CHECK(cell.foreground == 42);
-  CHECK(cell.background == vga::Yellow);
-  CHECK(rasterize(art, 1, 1, Palette::Text).pixel(0, 0) < 16);
+  CHECK(cell.foreground == vga::dac({250, 128, 5}));
+  CHECK(cell.background == vga::palette[vga::Yellow]);
+  const auto text = rasterize(art, 1, 1, Blocks::Halves, Palette::Text, {}).cell(0, 0);
+  CHECK(vga::palette[vga::nearest(text.foreground)] == text.foreground);
+}
+
+TEST_CASE("drawBlocks picks the closest pattern and pair of colours") {
+  const vga::Rgb white = vga::palette[vga::White], blue = vga::palette[vga::Blue];
+  const vga::Rgb yellow = vga::palette[vga::Yellow], red{200, 30, 30};
+  Pixels quadrants{2, 2, {white, blue, blue, white}};
+  auto cell = drawBlocks(quadrants, Blocks::Quadrants, Palette::Dac, {}).cell(0, 0);
+  CHECK(cell.glyph == "\u259A");
+  CHECK(cell.foreground == white);
+  CHECK(cell.background == blue);
+
+  // Three colours: the two reds share one, close to both.
+  quadrants.colors = {white, red, vga::Rgb{220, 30, 30}, red};
+  cell = drawBlocks(quadrants, Blocks::Quadrants, Palette::Dac, {}).cell(0, 0);
+  CHECK(cell.glyph == "\u2598");
+  CHECK(cell.foreground == white);
+  CHECK(cell.background.r > 190);
+  CHECK(cell.background.r < 230);
+
+  // Transparent pixels show the background, behind the picture.
+  quadrants.colors = {std::nullopt, yellow, yellow, yellow};
+  cell = drawBlocks(quadrants, Blocks::Quadrants, Palette::Text, blue).cell(0, 0);
+  CHECK(cell.glyph == "\u259F");
+  CHECK(cell.foreground == yellow);
+  CHECK(cell.background == blue);
+
+  // Unicode has no octant for the top-left pixel alone, but has one for the rest.
+  Pixels octants{2, 4, std::vector<std::optional<vga::Rgb>>(8, vga::Rgb{})};
+  octants.colors[0] = white;
+  cell = drawBlocks(octants, Blocks::Octants, Palette::Dac, {}).cell(0, 0);
+  CHECK(cell.glyph == blockGlyph(Blocks::Octants, 0xFE));
+  CHECK(cell.foreground == vga::Rgb{});
+  CHECK(cell.background == white);
 }
 
 TEST_CASE("pixel art stays sharp") {
   // A 2x2 checkerboard drawn 4 times larger, as the demo's pictures are.
-  Image art = solid(8, 8, {255, 255, 255, 255});
+  const Rgba white{255, 255, 255, 255}, blue{0, 0, 170, 255};
+  Image art = solid(8, 8, white);
   for (int y = 0; y < 8; ++y)
     for (int x = 0; x < 8; ++x)
-      if ((x / 4 + y / 4) % 2 == 1) art.pixels[std::size_t(y * 8 + x)] = {0, 0, 170, 255};
+      if ((x / 4 + y / 4) % 2 == 1) art.pixels[std::size_t(y * 8 + x)] = blue;
   CHECK(pixelArtScale(art) == 4);
   CHECK(pixelArtScale(solid(6, 4, {1, 2, 3, 255})) == 2);
   Image photo = art;
   photo.pixels[1] = {254, 255, 255, 255};
   CHECK(pixelArtScale(photo) == 1);
 
-  // In a 5x5 box, scaling by 2.5 would blur it; it is drawn twice as large.
-  const HalfBlockArt cells = rasterize(art, 5, 3, Palette::Mode13h);
-  CHECK(cells.pixel(0, 0) == HalfBlockArt::transparent);
-  for (int y = 0; y < 4; ++y)
-    for (int x = 0; x < 4; ++x)
-      CHECK(cells.pixel(x, y + 1) == ((x / 2 + y / 2) % 2 == 1 ? vga::Blue : vga::White));
-  CHECK(cells.pixel(4, 1) == HalfBlockArt::transparent);
-  CHECK(cells.pixel(0, 5) == HalfBlockArt::transparent);
+  auto checker = [&](const Pixels& pixels, int left, int top, int stepX, int stepY) {
+    for (int y = 0; y < pixels.height; ++y) {
+      for (int x = 0; x < pixels.width; ++x) {
+        const int ax = x - left, ay = y - top;
+        if (ax < 0 || ay < 0 || ax >= 2 * stepX || ay >= 2 * stepY) {
+          CHECK_FALSE(pixels.at(x, y));
+        } else {
+          const bool isBlue = (ax / stepX + ay / stepY) % 2 == 1;
+          CHECK(pixels.at(x, y) == (isBlue ? vga::Rgb{0, 0, 170} : vga::Rgb{255, 255, 255}));
+        }
+      }
+    }
+  };
+  // In a 5x6 pixel box, scaling by 2.5 would blur it; it is drawn twice as large.
+  checker(fitPixels(art, 5, 3, Blocks::Halves), 0, 1, 2, 2);
+  // Quadrant pixels are twice as tall as wide, so art pixels become 4x2 of them.
+  checker(fitPixels(art, 5, 3, Blocks::Quadrants), 1, 1, 4, 2);
+
+  // Sextant pixels are 3:4, so 8x8 art would need 32x24 of them to stay
+  // square. It is enlarged unevenly instead, but without blending colours.
+  Image fine = solid(32, 32, white);
+  for (int y = 0; y < 32; ++y)
+    for (int x = 0; x < 32; ++x)
+      if ((x / 4 + y / 4) % 2 == 1) fine.pixels[std::size_t(y * 32 + x)] = blue;
+  const Pixels sextants = fitPixels(fine, 10, 5, Blocks::Sextants);
+  CHECK(sextants.width == 20);
+  CHECK(sextants.height == 15);
+  for (const auto& color : sextants.colors)
+    CHECK((color == vga::Rgb{0, 0, 170} || color == vga::Rgb{255, 255, 255}));
+}
+
+TEST_CASE("photos are sharpened after shrinking") {
+  // A dark square in a gray photo, not aligned to anything.
+  Image photo = solid(40, 40, {160, 160, 160, 255});
+  for (int y = 17; y < 23; ++y)
+    for (int x = 17; x < 23; ++x) photo.pixels[std::size_t(y * 40 + x)] = {20, 20, 20, 255};
+  CHECK(pixelArtScale(photo) == 1);
+  const Image blurred = resample(photo, 10, 10);
+  const Pixels pixels = fitPixels(photo, 10, 5, Blocks::Halves);
+  CHECK(pixels.at(4, 4)->r < blurred.at(4, 4).r);
+  CHECK(pixels.at(0, 0)->r == 160);
 }

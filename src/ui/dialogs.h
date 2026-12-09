@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 
+#include "core/image.h"
 #include "core/model.h"
 #include "ui/theme.h"
 #include "ui/tv.h"
@@ -24,6 +25,7 @@ std::optional<std::string> askContentWarning(const std::string& current);
 struct Preferences {
   bool showImages = true;
   bool terminalColors = false;
+  image::Blocks blocks = image::Blocks::Halves;
 };
 
 std::optional<Preferences> askPreferences(const Preferences& current);

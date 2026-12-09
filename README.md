@@ -24,8 +24,9 @@ a gray menu bar and a function-key status line. It is written in C++20 on top of
   per link, remote mentions without their domain), with visibility and content
   warning settings.
 - A custom emoji picker: a searchable, keyboard-navigable grid of emoji pictures
-  drawn with Unicode half blocks in the 256 colors of VGA mode 13h, with a
-  text-only mode.
+  drawn with Unicode block characters in the colors of the VGA palette
+  registers, with a text-only mode. Half blocks work in every font; quadrants,
+  sextants and octants show more detail in terminals that draw them.
 - Avatars drawn the same way, or as initials in text-only mode.
 - Toot HTML turned into readable text: paragraphs, line breaks, lists, quotes,
   code, mentions, hashtags and shortened links.
@@ -75,6 +76,7 @@ To build offline, point CMake at local copies of the pinned dependencies with
 turbotoot [--instance=ADDRESS | --demo]
           [--timeline=home|local|federated|notifications|bookmarks|favourites]
           [--text-only] [--ansi-colors] [--latency=MS] [--no-mouse]
+          [--blocks=halves|quadrants|sextants|octants]
 ```
 
 turbotoot opens the instance you used last, or the offline demo the first time.
@@ -90,6 +92,11 @@ turbotoot opens the instance you used last, or the offline demo the first time.
 - `--ansi-colors` uses the terminal's own 16 colors instead of exact VGA ones,
   for terminals without 24-bit color whose theme is already VGA-like. Pictures
   are then drawn in those 16 colors too.
+- `--blocks` picks the characters pictures are drawn with: `halves` (the
+  default) are in every VGA font; `quadrants`, `sextants` and `octants` show
+  2, 3 and 4 times as many pixels if the terminal draws them. Many terminals
+  draw quadrants and sextants themselves whatever the font; fewer know the
+  octants of Unicode 16 yet. Edit > Preferences shows a preview of each.
 - `--latency` sets the simulated round trip of the demo instance (250 ms by
   default), so you can watch toots load.
 
@@ -195,11 +202,15 @@ tools/     Generators for the Unicode tables, sample data and pixel art, and
   tables generated from the Unicode 17 database, which pass Unicode's grapheme
   break conformance tests. Widths follow `wcwidth()` conventions like Turbo
   Vision's own drawing, so layout and rendering agree.
-- **Pictures** are decoded with stb_image, scaled down by averaging with
-  premultiplied alpha, mapped to the nearest color of the default VGA mode 13h
-  palette (the 16 text colors with `--ansi-colors`) and drawn two pixels per
-  character cell with `▀` and `▄`. Pixel art that was enlarged by repeating
-  pixels is only scaled by whole numbers, so it stays sharp.
+- **Pictures** are decoded with stb_image, scaled down by averaging in linear
+  light with premultiplied alpha and sharpened a little. Pixel art that was
+  enlarged by repeating pixels is only scaled by whole numbers, so it stays
+  sharp. Every character cell then shows 2 to 8 pixels in two colors: for each
+  cell, turbotoot tries every way of splitting its pixels into two groups and
+  keeps the one whose average colors, rounded to the 6 bits per channel of
+  the VGA palette registers (or to the 16 text colors with `--ansi-colors`),
+  are closest. Picture viewers of the time loaded such colors into the palette
+  for every picture.
 - **Colors** are written as BIOS attributes (`0x1F` is white on blue) and turned
   into exact VGA RGB values, which Turbo Vision reduces to 256 or 16 colors when
   the terminal has fewer.

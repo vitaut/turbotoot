@@ -42,45 +42,21 @@ inline constexpr std::array<Rgb, 16> palette{{
 
 constexpr bool isBright(Color color) noexcept { return color >= DarkGray; }
 
-// An entry of the 256-colour palette below. The first 16 are the text mode
-// colours, so every Color is also an Index.
-using Index = std::uint8_t;
-
-// The default palette of VGA mode 13h, in which DOS programs showed pictures:
-// the 16 text mode colours, 16 grays, 24 hues in 3 brightnesses times 3
-// saturations, and 8 blacks.
-inline constexpr std::array<Rgb, 256> palette256 = [] {
-  std::array<Rgb, 256> result{};
-  std::size_t next = 0;
-  for (const Rgb& color : palette) result[next++] = color;
-  // The DAC takes 6-bit values.
-  auto add = [&](int r, int g, int b) {
-    auto scale = [](int v) { return std::uint8_t((v * 255 + 31) / 63); };
-    result[next++] = {scale(r), scale(g), scale(b)};
+// Returns the closest colour the VGA DAC can show. Its palette registers take
+// 6 bits per channel, so programs that loaded their own palette, like picture
+// viewers, could pick from 262,144 colours.
+constexpr Rgb dac(Rgb color) noexcept {
+  auto channel = [](std::uint8_t v) {
+    const int six = (v * 63 + 127) / 255;
+    return std::uint8_t((six * 255 + 31) / 63);
   };
-  for (int gray : {0, 5, 8, 11, 14, 17, 20, 24, 28, 32, 36, 40, 45, 50, 56, 63}) add(gray, gray, gray);
-  constexpr int levels[9][5] = {
-      {0, 16, 31, 47, 63}, {31, 39, 47, 55, 63}, {45, 49, 54, 58, 63},
-      {0, 7, 14, 21, 28},  {14, 17, 21, 24, 28}, {20, 22, 24, 26, 28},
-      {0, 4, 8, 12, 16},   {8, 10, 12, 14, 16},  {11, 12, 13, 15, 16},
-  };
-  for (const auto& level : levels) {
-    // From blue through magenta, red, yellow, green and cyan.
-    const int low = level[0], high = level[4];
-    for (int i = 0; i < 4; ++i) add(level[i], low, high);
-    for (int i = 4; i > 0; --i) add(high, low, level[i]);
-    for (int i = 0; i < 4; ++i) add(high, level[i], low);
-    for (int i = 4; i > 0; --i) add(level[i], high, low);
-    for (int i = 0; i < 4; ++i) add(low, high, level[i]);
-    for (int i = 4; i > 0; --i) add(low, level[i], high);
-  }
-  return result;
-}();
+  return {channel(color.r), channel(color.g), channel(color.b)};
+}
 
-// Returns the text mode colour closest to `color` by a perceptually weighted
-// ("redmean") RGB distance.
+// A perceptually weighted ("redmean") squared distance between colours.
+long distance(Rgb a, Rgb b) noexcept;
+
+// Returns the text mode colour closest to `color` by distance().
 Color nearest(Rgb color) noexcept;
-// Returns the entry of palette256 closest to `color` in the same way.
-Index nearest256(Rgb color) noexcept;
 
 }  // namespace turbotoot::vga

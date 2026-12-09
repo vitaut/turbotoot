@@ -522,9 +522,10 @@ void Application::search() {
 }
 
 void Application::preferences() {
-  const Preferences now{showImages(), colorMode() == ColorMode::Terminal};
+  const Preferences now{showImages(), colorMode() == ColorMode::Terminal, pictureBlocks()};
   if (const auto chosen = askPreferences(now)) {
     setShowImages(chosen->showImages);
+    setPictureBlocks(chosen->blocks);
     setColorMode(chosen->terminalColors ? ColorMode::Terminal : ColorMode::Vga);
     redraw();
   }

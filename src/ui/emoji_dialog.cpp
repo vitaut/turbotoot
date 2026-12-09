@@ -134,8 +134,8 @@ void EmojiGrid::drawCell(TDrawBuffer& b, int index, int x, int line) {
   }
   if (line < imageRows) {
     const std::string& url = imageUrl(emoji);
-    if (const auto* art = art_.get(url, imageColumns, imageRows)) {
-      drawArtRow(b, x + 1, *art, line, background);
+    if (const auto* art = art_.get(url, imageColumns, imageRows, background)) {
+      drawArtRow(b, x + 1, *art, line);
     } else if (session_.imageFailed(url)) {
       // Text fallback for images that could not be loaded.
       if (line == 1) b.moveStr(ushort(x + 1), text::truncate(emoji.shortcode, imageColumns), attr(labelColor));
@@ -261,7 +261,7 @@ void EmojiPreview::draw() {
   const TColorAttr panel = attr(colors::panel), frame = attr(colors::panelFrame);
   const mastodon::CustomEmoji* emoji = grid_.selected();
   const auto* art = emoji && grid_.showsImages()
-                        ? art_.get(imageUrl(*emoji), previewColumns, previewRows)
+                        ? art_.get(imageUrl(*emoji), previewColumns, previewRows, colors::panelBackground)
                         : nullptr;
   const int boxWidth = previewColumns + 2;
   for (int y = 0; y < size.y; ++y) {
@@ -274,7 +274,7 @@ void EmojiPreview::draw() {
       b.moveChar(0, '\xB3', frame, 1);
       b.moveChar(ushort(boxWidth - 1), '\xB3', frame, 1);
       if (art) {
-        drawArtRow(b, 1, *art, y - 1, colors::panelBackground);
+        drawArtRow(b, 1, *art, y - 1);
       } else if (emoji && y == (previewRows + 1) / 2) {
         // Text-only mode: the shortcode takes the picture's place.
         const std::string text = text::truncate(":" + emoji->shortcode + ":", previewColumns);

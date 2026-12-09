@@ -505,8 +505,8 @@ void TimelineView::drawRow(TDrawBuffer& b, int row) {
 
 void TimelineView::drawAvatar(TDrawBuffer& b, const Card& card, int row) {
   constexpr ushort left = 1;
-  if (const auto* art = art_.get(card.avatarUrl, avatarColumns, avatarRows)) {
-    drawArtRow(b, left, *art, row, colors::windowBackground);
+  if (const auto* art = art_.get(card.avatarUrl, avatarColumns, avatarRows, colors::windowBackground)) {
+    drawArtRow(b, left, *art, row);
     return;
   }
   if (card.initials.empty()) return;

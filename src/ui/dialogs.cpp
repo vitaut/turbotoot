@@ -11,6 +11,7 @@
 #include "core/strings.h"
 #include "core/text_layout.h"
 #include "platform/platform.h"
+#include "ui/art.h"
 #include "ui/commands.h"
 #include "ui/composer.h"
 
@@ -306,19 +307,111 @@ std::optional<mastodon::Visibility> askVisibility(mastodon::Visibility current) 
   return result;
 }
 
+namespace {
+
+// A yellow disk with soft edges.
+const image::Image& disk() {
+  static const image::Image picture = [] {
+    constexpr int size = 64, samples = 4;
+    image::Image result{size, size, std::vector<image::Rgba>(size * size)};
+    for (int y = 0; y < size; ++y) {
+      for (int x = 0; x < size; ++x) {
+        int inside = 0;
+        for (int sy = 0; sy < samples; ++sy) {
+          for (int sx = 0; sx < samples; ++sx) {
+            const double dx = x + (sx + 0.5) / samples - size / 2.0;
+            const double dy = y + (sy + 0.5) / samples - size / 2.0;
+            inside += dx * dx + dy * dy <= 30.0 * 30.0;
+          }
+        }
+        result.pixels[std::size_t(y * size + x)] = {255, 255, 85,
+                                                    std::uint8_t(255 * inside / (samples * samples))};
+      }
+    }
+    return result;
+  }();
+  return picture;
+}
+
+// The disk drawn with the blocks chosen in `choice`, which shows how smooth
+// they are and whether the terminal draws them at all.
+class BlockPreview : public TView {
+ public:
+  BlockPreview(const TRect& bounds, TCluster& choice) : TView(bounds), choice_(choice) {}
+
+  void draw() override {
+    int kind = 0;
+    while (kind < 3 && !choice_.mark(kind)) ++kind;
+    const image::Palette palette =
+        colorMode() == ColorMode::Terminal ? image::Palette::Text : image::Palette::Dac;
+    const auto art = image::rasterize(disk(), size.x, size.y, image::Blocks(kind), palette,
+                                      vga::palette[vga::Blue]);
+    TDrawBuffer b;
+    for (int y = 0; y < size.y; ++y) {
+      b.moveChar(0, ' ', attr(vga::White, vga::Blue), ushort(size.x));
+      if (y < art.rows()) drawArtRow(b, 0, art, y);
+      writeLine(0, short(y), short(size.x), 1, b);
+    }
+  }
+
+ private:
+  TCluster& choice_;
+};
+
+// Radio buttons that redraw a preview of the selected item.
+class PreviewedRadioButtons : public TRadioButtons {
+ public:
+  using TRadioButtons::TRadioButtons;
+
+  void setPreview(TView* preview) { preview_ = preview; }
+
+  void movedTo(int item) override {
+    TRadioButtons::movedTo(item);
+    if (preview_) preview_->drawView();
+  }
+
+  void press(int item) override {
+    TRadioButtons::press(item);
+    if (preview_) preview_->drawView();
+  }
+
+ private:
+  TView* preview_ = nullptr;
+};
+
+}  // namespace
+
 std::optional<Preferences> askPreferences(const Preferences& current) {
-  TDialog* dialog = makeDialog(52, 10, "Preferences");
+  TDialog* dialog = makeDialog(52, 17, "Preferences");
   auto* boxes = new TCheckBoxes(
       TRect(3, 3, 49, 5), new TSItem("Show ~a~vatars and emoji pictures",
                                      new TSItem("Use the ~t~erminal's own 16 colors", nullptr)));
   dialog->insert(boxes);
   dialog->insert(new TLabel(TRect(2, 2, 30, 3), "~D~isplay", boxes));
+  auto* blocks = new PreviewedRadioButtons(
+      TRect(3, 7, 33, 11),
+      new TSItem("~H~alves (every font)",
+                 new TSItem("~Q~uadrants",
+                            new TSItem("~S~extants", new TSItem("~O~ctants", nullptr)))));
+  dialog->insert(blocks);
+  dialog->insert(new TLabel(TRect(2, 6, 30, 7), "~B~locks for pictures", blocks));
+  auto* preview = new BlockPreview(TRect(36, 7, 48, 11), *blocks);
+  dialog->insert(preview);
+  blocks->setPreview(preview);
+  dialog->insert(new TStaticText(TRect(3, 11, 49, 13),
+                                 "Finer blocks show more detail. Pick them if\n"
+                                 "the circle on the right looks round."));
   addOkCancel(dialog);
   ushort value = ushort((current.showImages ? 1 : 0) | (current.terminalColors ? 2 : 0));
   boxes->setData(&value);
+  ushort kind = ushort(current.blocks);
+  blocks->setData(&kind);
   boxes->select();
   std::optional<Preferences> result;
-  if (run(dialog) == cmOK) result = Preferences{boxes->mark(0), boxes->mark(1)};
+  if (run(dialog) == cmOK) {
+    blocks->getData(&kind);
+    result = Preferences{boxes->mark(0), boxes->mark(1), image::Blocks(std::min<ushort>(kind, 3))};
+  }
   TObject::destroy(dialog);
   return result;
 }

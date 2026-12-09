@@ -57,6 +57,39 @@ FALLBACK_FONTS = [
 ]
 
 
+# Block elements as 2x4 pixel patterns, bit y * 2 + x for pixel (x, y), which
+# terminals draw themselves rather than taking from the font.
+CLASSIC_BLOCKS = {0x2588: 0xFF, 0x2580: 0x0F, 0x2584: 0xF0, 0x258C: 0x55, 0x2590: 0xAA,
+                  0x2598: 0x05, 0x259D: 0x0A, 0x2596: 0x50, 0x2597: 0xA0, 0x259A: 0xA5,
+                  0x259E: 0x5A, 0x259B: 0x5F, 0x259C: 0xAF, 0x2599: 0xF5, 0x259F: 0xFA,
+                  0x2582: 0xC0, 0x2586: 0xFC}
+OCTANT_PATTERNS = [p for p in range(256) if p not in set(CLASSIC_BLOCKS.values()) | {
+    0x00, 0x03, 0x3F, 0x01, 0x02, 0x40, 0x80, 0x14, 0x28}]
+SEXTANT_PATTERNS = [p for p in range(1, 63) if p not in (21, 42)]
+
+
+def block_pattern(char):
+    """Returns (columns, rows, pattern) for a block element, or None."""
+    code = ord(char[0])
+    if code in CLASSIC_BLOCKS:
+        return 2, 4, CLASSIC_BLOCKS[code]
+    if 0x1CD00 <= code < 0x1CD00 + len(OCTANT_PATTERNS):
+        return 2, 4, OCTANT_PATTERNS[code - 0x1CD00]
+    if 0x1FB00 <= code < 0x1FB00 + len(SEXTANT_PATTERNS):
+        return 2, 3, SEXTANT_PATTERNS[code - 0x1FB00]
+    return None
+
+
+def draw_block(draw, left, top, width, height, block, fill):
+    columns, rows, pattern = block
+    xs = [left + round(i * width / columns) for i in range(columns + 1)]
+    ys = [top + round(i * height / rows) for i in range(rows + 1)]
+    for i in range(columns * rows):
+        if pattern >> i & 1:
+            x, y = i % columns, i // columns
+            draw.rectangle([xs[x], ys[y], xs[x + 1] - 1, ys[y + 1] - 1], fill=fill)
+
+
 MODIFIERS = {"Shift": 1, "Alt": 2, "Ctrl": 4}
 
 
@@ -107,6 +140,9 @@ class Fonts:
                     self.charmaps.append((ImageFont.truetype(fallback, size - 2), cmap))
         except ImportError:
             pass
+
+    def has(self, char):
+        return not self.charmaps or ord(char[0]) in self.charmaps[0][1]
 
     def font_for(self, char):
         for font, cmap in self.charmaps:
@@ -188,7 +224,10 @@ def render(screen, fonts, path, scale):
             left, top = x * cell_width, y * cell_height
             draw.rectangle([left, top, left + width * cell_width - 1, top + cell_height - 1],
                            fill="#" + bg)
-            if cell.data.strip():
+            block = block_pattern(cell.data) if cell.data.strip() else None
+            if block and not fonts.has(cell.data):
+                draw_block(draw, left, top, cell_width, cell_height, block, "#" + fg)
+            elif cell.data.strip():
                 font = fonts.font_for(cell.data)
                 draw.text((left, top), cell.data, font=font, fill="#" + fg)
     cursor = screen.cursor
