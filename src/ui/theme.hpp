@@ -52,7 +52,7 @@ TColorAttr schemeColor(const WindowScheme& scheme, uchar index);
 // A window drawn with one of the schemes above.
 class ThemedWindow : public TWindow {
  public:
-  ThemedWindow(const TRect& bounds, TStringView title, short number,
+  ThemedWindow(const TRect& bounds, TStringView aTitle, short aNumber,
                const WindowScheme& scheme = blueWindow);
 
   TColorAttr mapColor(uchar index) override;

@@ -24,6 +24,12 @@ ErrorKind failure(auto call) {
   return ErrorKind::Internal;
 }
 
+NewStatus draft(std::string text) {
+  NewStatus status;
+  status.text = std::move(text);
+  return status;
+}
+
 bool newestFirst(const std::vector<Status>& statuses) {
   return std::is_sorted(statuses.begin(), statuses.end(), [](const Status& a, const Status& b) {
     return mastodon::olderId(b.id, a.id);
@@ -131,9 +137,9 @@ TEST_CASE("posting formats the text and adds the status to the timelines") {
 
 TEST_CASE("posting validates the text") {
   MockBackend backend;
-  CHECK(failure([&] { backend.post({.text = "  \n "}); }) == ErrorKind::Http);
-  CHECK(failure([&] { backend.post({.text = std::string(501, 'x')}); }) == ErrorKind::Http);
-  CHECK_NOTHROW(backend.post({.text = std::string(500, 'x')}));
+  CHECK(failure([&] { backend.post(draft("  \n ")); }) == ErrorKind::Http);
+  CHECK(failure([&] { backend.post(draft(std::string(501, 'x'))); }) == ErrorKind::Http);
+  CHECK_NOTHROW(backend.post(draft(std::string(500, 'x'))));
 }
 
 TEST_CASE("replies increment the reply count of their parent") {

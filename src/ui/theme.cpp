@@ -64,9 +64,9 @@ TColorAttr schemeColor(const WindowScheme& scheme, uchar index) {
   return attr(scheme[index - 1]);
 }
 
-ThemedWindow::ThemedWindow(const TRect& bounds, TStringView title, short number,
+ThemedWindow::ThemedWindow(const TRect& bounds, TStringView aTitle, short aNumber,
                            const WindowScheme& scheme)
-    : TWindowInit(&TWindow::initFrame), TWindow(bounds, title, number), scheme_(scheme) {}
+    : TWindowInit(&TWindow::initFrame), TWindow(bounds, aTitle, aNumber), scheme_(scheme) {}
 
 TColorAttr ThemedWindow::mapColor(uchar index) { return schemeColor(scheme_, index); }
 

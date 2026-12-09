@@ -58,9 +58,9 @@ const Feed<Status>& Session::timeline(TimelineKind kind) const {
 }
 
 void Session::refresh(TimelineKind kind) {
-  Feed<Status>& timeline = feed(kind);
-  timeline.loading = true;
-  timeline.error.reset();
+  Feed<Status>& requested = feed(kind);
+  requested.loading = true;
+  requested.error.reset();
   const unsigned generation = ++timelineGenerations_[indexOf(kind)];
   if (listener_) listener_->timelineChanged(kind);
   runner_.submit(
@@ -82,14 +82,14 @@ void Session::refresh(TimelineKind kind) {
 }
 
 void Session::loadOlder(TimelineKind kind) {
-  Feed<Status>& timeline = feed(kind);
-  if (timeline.loading || timeline.exhausted || timeline.items.empty()) return;
-  timeline.loading = true;
-  timeline.error.reset();
+  Feed<Status>& requested = feed(kind);
+  if (requested.loading || requested.exhausted || requested.items.empty()) return;
+  requested.loading = true;
+  requested.error.reset();
   const unsigned generation = timelineGenerations_[indexOf(kind)];
   if (listener_) listener_->timelineChanged(kind);
   runner_.submit(
-      [backend = backend_, kind, page = PageRequest{timeline.items.back().id, pageSize}] {
+      [backend = backend_, kind, page = PageRequest{requested.items.back().id, pageSize}] {
         return backend->timeline(kind, page);
       },
       [this, kind, generation](Result<std::vector<Status>> result) {

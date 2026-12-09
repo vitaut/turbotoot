@@ -25,7 +25,7 @@ struct Options {
 
 class Application : public TApplication, private SessionListener {
  public:
-  Application(std::shared_ptr<Backend> backend, Options options);
+  Application(std::shared_ptr<Backend> backend, Options appOptions);
 
   void getEvent(TEvent& event) override;
   void handleEvent(TEvent& event) override;

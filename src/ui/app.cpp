@@ -94,9 +94,9 @@ ushort notice(const std::string& text, ushort options) {
 
 }  // namespace
 
-Application::Application(std::shared_ptr<Backend> backend, Options options)
+Application::Application(std::shared_ptr<Backend> backend, Options appOptions)
     : TProgInit(&Application::initStatusLine, &Application::initMenuBar, &Application::initDeskTop),
-      options_(options),
+      options_(appOptions),
       runner_([] { TEventQueue::wakeUp(); }),
       session_(std::move(backend), runner_),
       art_(session_) {
@@ -502,8 +502,8 @@ void Application::connect() {
 }
 
 void Application::preferences() {
-  const Preferences current{showImages(), colorMode() == ColorMode::Terminal};
-  if (const auto chosen = askPreferences(current)) {
+  const Preferences now{showImages(), colorMode() == ColorMode::Terminal};
+  if (const auto chosen = askPreferences(now)) {
     setShowImages(chosen->showImages);
     setColorMode(chosen->terminalColors ? ColorMode::Terminal : ColorMode::Vga);
     redraw();

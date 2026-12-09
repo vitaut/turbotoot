@@ -697,9 +697,9 @@ void TimelineWindow::sizeLimits(TPoint& min, TPoint& max) {
 }
 
 void TimelineWindow::updateTitle() {
-  std::string title = sourceTitle(view_->source(), session_);
-  if (title == title_) return;
-  title_ = std::move(title);
+  std::string newTitle = sourceTitle(view_->source(), session_);
+  if (newTitle == title_) return;
+  title_ = std::move(newTitle);
   if (frame) frame->drawView();
 }
 

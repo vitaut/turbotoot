@@ -31,6 +31,12 @@ class RecordingListener : public SessionListener {
   std::vector<std::string> posted, images, errors;
 };
 
+NewStatus draft(std::string text) {
+  NewStatus status;
+  status.text = std::move(text);
+  return status;
+}
+
 // Serves the sample data but rejects every favourite.
 class GrumpyBackend : public Backend {
  public:
@@ -185,8 +191,7 @@ TEST_CASE("posted statuses appear in the loaded timelines") {
   f.session.refresh(TimelineKind::Local);
   f.settle();
   std::optional<Result<Status>> outcome;
-  f.session.post({.text = "Hello from the test suite!"},
-                 [&](const Result<Status>& r) { outcome = r; });
+  f.session.post(draft("Hello from the test suite!"), [&](const Result<Status>& r) { outcome = r; });
   f.settle();
   REQUIRE(outcome);
   REQUIRE(outcome->ok());
@@ -196,7 +201,7 @@ TEST_CASE("posted statuses appear in the loaded timelines") {
   CHECK(f.session.timeline(TimelineKind::Federated).items.empty());  // Never loaded.
   CHECK(f.listener.posted == std::vector<std::string>{id});
 
-  f.session.post({.text = ""}, [&](const Result<Status>& r) { outcome = r; });
+  f.session.post(draft(""), [&](const Result<Status>& r) { outcome = r; });
   f.settle();
   CHECK_FALSE(outcome->ok());
   CHECK(f.listener.errors.size() == 1);
