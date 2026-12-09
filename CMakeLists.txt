@@ -27,6 +27,14 @@ else ()
   target_compile_options(turbotoot_warnings INTERFACE
     -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor)
 endif ()
+if (APPLE)
+  # Static libraries repeated for link order make Apple's linker complain.
+  include(CheckLinkerFlag)
+  check_linker_flag(CXX "LINKER:-no_warn_duplicate_libraries" TURBOTOOT_HAVE_NO_WARN_DUPLICATES)
+  if (TURBOTOOT_HAVE_NO_WARN_DUPLICATES)
+    target_link_options(turbotoot_warnings INTERFACE "LINKER:-no_warn_duplicate_libraries")
+  endif ()
+endif ()
 
 add_subdirectory(src)
 

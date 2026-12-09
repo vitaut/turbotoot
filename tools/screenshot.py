@@ -191,6 +191,13 @@ def render(screen, fonts, path, scale):
             if cell.data.strip():
                 font = fonts.font_for(cell.data)
                 draw.text((left, top), cell.data, font=font, fill="#" + fg)
+    cursor = screen.cursor
+    if not cursor.hidden and cursor.y < screen.lines and cursor.x < screen.columns:
+        # The two-scanline underline cursor of VGA text mode.
+        cell = screen.buffer[cursor.y][cursor.x]
+        left, bottom = cursor.x * cell_width, (cursor.y + 1) * cell_height
+        draw.rectangle([left, bottom - 3, left + cell_width - 1, bottom - 2],
+                       fill="#" + colour(cell.fg, "aaaaaa", cell.bold))
     if scale != 1:
         image = image.resize((image.width * scale, image.height * scale), Image.NEAREST)
     image.save(path, optimize=True)

@@ -205,22 +205,22 @@ std::vector<TimelineView::Card> TimelineView::buildCards() const {
 }
 
 std::vector<TimelineView::Line> TimelineView::buildFooter() const {
-  bool loading = false, loaded = false, exhausted = false;
-  const std::optional<Error>* error = nullptr;
-  std::size_t items = 0;
-  if (const auto kind = timelineKind(source_)) {
-    const auto& feed = session_.timeline(*kind);
-    loading = feed.loading, loaded = feed.loaded, exhausted = feed.exhausted, error = &feed.error;
-    items = feed.items.size();
-  } else if (source_ == Source::Notifications) {
-    const auto& feed = session_.notifications();
-    loading = feed.loading, loaded = feed.loaded, exhausted = feed.exhausted, error = &feed.error;
-    items = feed.items.size();
-  } else {
-    const SearchState& search = session_.searchState();
-    loading = search.loading, loaded = !search.loading, exhausted = true, error = &search.error;
-    items = search.results.statuses.size() + search.results.accounts.size();
-  }
+  struct State {
+    bool loading, loaded, exhausted;
+    const std::optional<Error>& error;
+    std::size_t items;
+  };
+  auto feedState = [](const auto& feed) {
+    return State{feed.loading, feed.loaded, feed.exhausted, feed.error, feed.items.size()};
+  };
+  const SearchState& search = session_.searchState();
+  const auto kind = timelineKind(source_);
+  const State state =
+      kind ? feedState(session_.timeline(*kind))
+      : source_ == Source::Notifications
+          ? feedState(session_.notifications())
+          : State{search.loading, !search.loading, true, search.error,
+                  search.results.statuses.size() + search.results.accounts.size()};
 
   auto line = [](std::string text, std::uint8_t color) {
     Line result;
@@ -228,17 +228,17 @@ std::vector<TimelineView::Line> TimelineView::buildFooter() const {
     return result;
   };
   std::vector<Line> footer;
-  if (error && *error) {
+  if (state.error) {
     for (const std::string& text : text::wrapToStrings(
-             "\u203C " + describe(**error) + ". Press F5 to try again.", textWidth()))
+             "\u203C " + describe(*state.error) + ". Press F5 to try again.", textWidth()))
       footer.push_back(line(text, colors::error));
-  } else if (loading) {
-    footer.push_back(line(items == 0 ? "Loading\u2026" : "Loading older toots\u2026", colors::dim));
-  } else if (loaded && items == 0) {
+  } else if (state.loading) {
+    footer.push_back(line(state.items == 0 ? "Loading\u2026" : "Loading older toots\u2026", colors::dim));
+  } else if (state.loaded && state.items == 0) {
     footer.push_back(line(source_ == Source::Search ? "No results." : "Nothing here yet.", colors::dim));
-  } else if (exhausted) {
+  } else if (state.exhausted) {
     footer.push_back(line("\u2219 end \u2219", colors::dim));
-  } else if (loaded) {
+  } else if (state.loaded) {
     footer.push_back(line("\u25BC Older toots load as you scroll", colors::dim));
   }
   return footer;
