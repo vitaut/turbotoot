@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 #include "core/strings.h"
 #include "ui/commands.h"
@@ -22,6 +23,8 @@ namespace {
 const char* menuHint(ushort command) {
   switch (command) {
     case cmConnect: return "Switch to another Mastodon instance";
+    case cmSignIn: return "Let turbotoot use your account on an instance";
+    case cmSignOut: return "Make turbotoot forget your account on this instance";
     case cmDosShell: return "Leave turbotoot for a while ('fg' brings it back)";
     case cmQuit: return "Exit turbotoot";
     case cmUndo: return "Undo the last change in the composer";
@@ -86,20 +89,25 @@ int composerHeight(int desktopHeight) { return std::clamp(desktopHeight / 4, 6, 
 
 int windowTop(int desktopHeight) { return desktopHeight >= 30 ? 2 : 1; }
 
-ushort notice(const std::string& text, ushort options) {
+void notice(const std::string& text, ushort options) {
   TRect bounds(0, 0, 54, 11);
   bounds.move((TProgram::deskTop->size.x - bounds.b.x) / 2, (TProgram::deskTop->size.y - bounds.b.y) / 2);
-  return messageBoxRect(bounds, text, options);
+  messageBoxRect(bounds, text, options);
+}
+
+void failed(std::string_view what, const Error& error) {
+  notice(fmt::format("\003{}:\n\n\003{}", what, describe(error)), mfError | mfOKButton);
 }
 
 }  // namespace
 
 Application::Application(std::shared_ptr<Backend> backend, Options appOptions)
     : TProgInit(&Application::initStatusLine, &Application::initMenuBar, &Application::initDeskTop),
-      options_(appOptions),
+      options_(std::move(appOptions)),
       runner_([] { TEventQueue::wakeUp(); }),
       session_(std::move(backend), runner_),
-      art_(session_) {
+      art_(session_),
+      instance_(options_.instance) {
   refreshPalette();
   session_.setListener(this);
   navigator();
@@ -114,6 +122,8 @@ TMenuBar* Application::initMenuBar(TRect bounds) {
   bounds.b.y = bounds.a.y + 1;
   TSubMenu& file = *new TSubMenu("~F~ile", kbAltF) +
                    item("~C~onnect to instance...", cmConnect) +
+                   item("~S~ign in...", cmSignIn) +
+                   item("Sign ~o~ut", cmSignOut) +
                    newLine() +
                    item("~D~OS shell", cmDosShell) +
                    item("E~x~it", cmQuit, kbAltX, "Alt+X");
@@ -220,6 +230,7 @@ void Application::shutDown() {
   // No background result may arrive while windows are torn down, and slow
   // servers must not hold up quitting.
   session_.shutDown();
+  if (options_.connector) options_.connector->shutDown();
   runner_.stop();
   session_.setListener(nullptr);
   TApplication::shutDown();
@@ -252,6 +263,15 @@ void Application::handleEvent(TEvent& event) {
   }
   switch (event.message.command) {
     case cmConnect: connect(); break;
+    case cmSignIn: signIn(); break;
+    case cmRunLater:
+      while (!later_.empty()) {
+        auto action = std::move(later_.front());
+        later_.pop_front();
+        action();
+      }
+      break;
+    case cmSignOut: signOut(); break;
     case cmPreferences: preferences(); break;
     case cmInsertEmoji: insertEmoji(); break;
     case cmNewToot: newToot(); break;
@@ -313,14 +333,17 @@ void Application::updateCommands() {
     enableCommands(tootCommands);
   else
     disableCommands(tootCommands);
-  if (lastSearch_.empty())
-    disableCommand(cmShowSearch);
-  else
-    enableCommand(cmShowSearch);
-  if (options_.connect)
-    enableCommand(cmConnect);
-  else
-    disableCommand(cmConnect);
+  auto enable = [](ushort command, bool enabled) {
+    if (enabled)
+      enableCommand(command);
+    else
+      disableCommand(command);
+  };
+  enable(cmShowSearch, !lastSearch_.empty());
+  const bool idle = options_.connector && !busy_;
+  enable(cmConnect, idle);
+  enable(cmSignIn, idle);
+  enable(cmSignOut, idle && !instance_.empty() && options_.connector->savedAccount(instance_));
 }
 
 void Application::accountChanged() { broadcast(cmSessionChanged); }
@@ -498,29 +521,6 @@ void Application::search() {
   }
 }
 
-void Application::connect() {
-  if (!options_.connect) return;
-  const auto address = askInstance();
-  if (!address) return;
-  std::shared_ptr<Backend> backend;
-  try {
-    backend = options_.connect(*address);
-  } catch (const ApiError& e) {
-    notice(fmt::format("\003Cannot connect to {}:\n\n\003{}", *address, describe(e.error())),
-           mfError | mfOKButton);
-    return;
-  }
-  session_.connect(std::move(backend));
-  lastSearch_.clear();
-  if (composer_) composer_->forgetReply();
-  Source source = source_;
-  if (source == Source::Search || (needsAccount(source) && !session_.signedIn()))
-    source = Source::Local;
-  showSource(source);
-  if (session_.signedIn()) session_.refreshNotifications();
-  showMessage(fmt::format("Connected to {}{}", *address, session_.signedIn() ? "" : ", signed out"));
-}
-
 void Application::preferences() {
   const Preferences now{showImages(), colorMode() == ColorMode::Terminal};
   if (const auto chosen = askPreferences(now)) {
@@ -541,6 +541,130 @@ void Application::keyboardHelp() {
   TRect bounds(0, 0, width, height);
   bounds.move((desk.b.x - width) / 2, desk.a.y + (desk.b.y - desk.a.y - height) / 2);
   deskTop->insert(new HelpWindow(bounds));
+}
+
+template <typename Work, typename Done>
+void Application::withConnector(std::string progress, Work work, Done done) {
+  if (!options_.connector || busy_) return;
+  busy_ = true;
+  updateCommands();
+  showMessage(std::move(progress));
+  runner_.submit([connector = options_.connector, work = std::move(work)] { return work(*connector); },
+                 [this, done = std::move(done)](auto result) mutable {
+                   busy_ = false;
+                   desktop().banner().clearMessage();
+                   done(std::move(result));
+                 });
+}
+
+void Application::later(std::function<void()> action) {
+  later_.push_back(std::move(action));
+  TEvent event;
+  event.what = evCommand;
+  event.message.command = cmRunLater;
+  event.message.infoPtr = nullptr;
+  putEvent(event);
+}
+
+void Application::connect() {
+  const auto address = askInstance("Connect to Instance", "", "~C~onnect");
+  if (!address) return;
+  withConnector(
+      fmt::format("Connecting to {}\u2026", *address),
+      [address = *address](Connector& connector) { return connector.connect(address); },
+      [this, address = *address](Result<std::shared_ptr<Backend>> result) {
+        if (!result) {
+          later([address, error = result.error()] {
+            failed(fmt::format("Cannot connect to {}", address), error);
+          });
+          return;
+        }
+        switchTo(address, std::move(result.value()));
+        showMessage(fmt::format("Connected to {}{}", address, session_.signedIn() ? "" : ", signed out"));
+      });
+}
+
+void Application::signIn() {
+  const auto address = askInstance("Sign In", instance_, "~C~ontinue");
+  if (!address) return;
+  withConnector(
+      fmt::format("Contacting {}\u2026", *address),
+      [address = *address](Connector& connector) { return connector.startSignIn(address); },
+      [this, address = *address](Result<std::string> result) {
+        if (!result) {
+          later([address, error = result.error()] {
+            failed(fmt::format("Cannot sign in to {}", address), error);
+          });
+          return;
+        }
+        later([this, address, url = std::move(result.value())] { authorize(address, url); });
+      });
+}
+
+void Application::authorize(const std::string& instance, const std::string& url) {
+  const auto code = askAuthorizationCode(instance, url);
+  if (!code) return;
+  withConnector(
+      fmt::format("Signing in to {}\u2026", instance),
+      [instance, code = *code](Connector& connector) { return connector.finishSignIn(instance, code); },
+      [this, instance](Result<Connector::SignedIn> result) {
+        if (!result) {
+          later([instance, error = result.error()] {
+            failed(fmt::format("Cannot sign in to {}", instance), error);
+          });
+          return;
+        }
+        const std::string account = result.value().account.acct;
+        switchTo(instance, std::move(result.value().backend));
+        showSource(Source::Home);
+        showMessage(fmt::format("Signed in as @{}@{}", account, instance));
+      });
+}
+
+void Application::signOut() {
+  if (!options_.connector || instance_.empty()) return;
+  const auto account = options_.connector->savedAccount(instance_);
+  if (!account) return;
+  if (messageBox(fmt::format("\003Sign out of @{}@{}?", *account, instance_),
+                 mfConfirmation | mfYesButton | mfNoButton) != cmYes)
+    return;
+  using SignedOut = std::pair<std::optional<Error>, std::shared_ptr<Backend>>;
+  withConnector(
+      fmt::format("Signing out of {}\u2026", instance_),
+      [instance = instance_](Connector& connector) {
+        std::optional<Error> problem = connector.signOut(instance);
+        return SignedOut(std::move(problem), connector.connect(instance));
+      },
+      [this, instance = instance_](Result<SignedOut> result) {
+        if (!result) {
+          later([instance, error = result.error()] {
+            failed(fmt::format("Cannot sign out of {}", instance), error);
+          });
+          return;
+        }
+        auto& [problem, backend] = result.value();
+        switchTo(instance, std::move(backend));
+        showMessage(fmt::format("Signed out of {}", instance));
+        if (problem) {
+          later([instance, error = *problem] {
+            notice(fmt::format("\003Signed out, but {} could not be asked to invalidate the access "
+                               "token:\n\n\003{}",
+                               instance, describe(error)),
+                   mfWarning | mfOKButton);
+          });
+        }
+      });
+}
+
+void Application::switchTo(const std::string& instance, std::shared_ptr<Backend> backend) {
+  session_.connect(std::move(backend));
+  instance_ = instance;
+  lastSearch_.clear();
+  if (composer_) composer_->forgetReply();
+  Source source = source_;
+  if (source == Source::Search || (needsAccount(source) && !session_.signedIn())) source = Source::Local;
+  showSource(source);
+  if (session_.signedIn()) session_.refreshNotifications();
 }
 
 }  // namespace turbotoot::ui

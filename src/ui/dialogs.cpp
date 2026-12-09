@@ -10,6 +10,7 @@
 #include "core/compose.h"
 #include "core/strings.h"
 #include "core/text_layout.h"
+#include "platform/platform.h"
 #include "ui/commands.h"
 #include "ui/composer.h"
 
@@ -60,6 +61,39 @@ auto askText(TStringView title, TStringView label, const std::string& initial, T
   TObject::destroy(dialog);
   return result;
 }
+
+// Shows the address of the authorization page with buttons to copy and open it.
+class AuthorizeDialog : public TDialog {
+ public:
+  AuthorizeDialog(const TRect& bounds, std::string url)
+      : TWindowInit(&TDialog::initFrame), TDialog(bounds, "Sign In"), url_(std::move(url)) {
+    options |= ofCentered;
+    helpCtx = hcDialog;
+  }
+
+  void handleEvent(TEvent& event) override {
+    TDialog::handleEvent(event);
+    if (event.what != evCommand) return;
+    switch (event.message.command) {
+      case cmCopyLink:
+        TClipboard::setText(url_);
+        note->setText("%s", "The link is on the clipboard.");
+        break;
+      case cmOpenBrowser:
+        note->setText("%s",
+                      platform::openInBrowser(url_) ? "Opened the web browser." : "Cannot start a browser.");
+        break;
+      default:
+        return;
+    }
+    clearEvent(event);
+  }
+
+  TParamText* note = nullptr;
+
+ private:
+  std::string url_;
+};
 
 // A line of the keyboard reference: keys and what they do, or just text.
 struct HelpEntry {
@@ -172,16 +206,63 @@ void showInstanceInfo(const mastodon::Instance& instance) {
   TObject::destroy(dialog);
 }
 
-std::optional<std::string> askInstance() {
-  return askText("Connect to Instance", "~I~nstance address", "", "\003For example mastodon.social\n"
+std::optional<std::string> askInstance(TStringView title, const std::string& initial, TStringView okTitle) {
+  return askText(title, "~I~nstance address", initial, "\003For example mastodon.social\n"
                  "\003or @you@fosstodon.org",
-                 instanceHistory, "~C~onnect", [](const std::string& text) -> std::optional<std::string> {
+                 instanceHistory, okTitle, [](const std::string& text) -> std::optional<std::string> {
                    if (auto domain = compose::normalizeInstance(text)) return domain;
                    messageBox(fmt::format("\003\"{}\" does not look like an instance address.",
                                           text::truncate(text, 30)),
                               mfError | mfOKButton);
                    return std::nullopt;
                  });
+}
+
+std::optional<std::string> askAuthorizationCode(const std::string& instance, const std::string& url) {
+  constexpr int width = 72, textWidth = width - 6;
+  std::string link;
+  for (std::size_t i = 0; i < url.size(); i += textWidth) link += url.substr(i, textWidth) + "\n";
+  const int linkLines = std::min(int((url.size() + textWidth - 1) / textWidth), 6);
+
+  const bool opened = platform::openInBrowser(url);
+  const std::string intro =
+      opened ? fmt::format("Your web browser shows the page of {} where you let turbotoot use your "
+                           "account. Approve it there and type the code that it shows below.",
+                           instance)
+             : fmt::format("Open this page of {} in a web browser to let turbotoot use your account, "
+                           "then type the code that it shows below.",
+                           instance);
+  std::string introLines;
+  const std::vector<std::string> wrapped = text::wrapToStrings(intro, textWidth);
+  for (const std::string& line : wrapped) introLines += line + "\n";
+
+  const int introTop = 2, linkTop = introTop + int(wrapped.size()) + 1;
+  const int buttonsTop = linkTop + linkLines + 1, inputTop = buttonsTop + 4;
+  auto* dialog = new AuthorizeDialog(TRect(0, 0, width, inputTop + 5), url);
+  dialog->insert(new TStaticText(TRect(3, introTop, width - 3, linkTop - 1), introLines));
+  dialog->insert(new TStaticText(TRect(3, linkTop, width - 3, linkTop + linkLines), link));
+  dialog->insert(new TButton(TRect(3, buttonsTop, 18, buttonsTop + 2), "Cop~y~ link", cmCopyLink, bfNormal));
+  dialog->insert(
+      new TButton(TRect(19, buttonsTop, 37, buttonsTop + 2), "~O~pen browser", cmOpenBrowser, bfNormal));
+  auto* note = new TParamText(TRect(39, buttonsTop, width - 3, buttonsTop + 1));
+  dialog->note = note;
+  dialog->insert(note);
+  auto* input = new TInputLine(TRect(3, inputTop, 50, inputTop + 1), 256);
+  dialog->insert(input);
+  dialog->insert(new TLabel(TRect(2, inputTop - 1, 40, inputTop), "~A~uthorization code", input));
+  addOkCancel(dialog, "~S~ign in");
+  input->select();
+
+  std::optional<std::string> result;
+  while (run(dialog) == cmOK) {
+    const std::string_view code = strings::trim(input->data);
+    if (!code.empty()) {
+      result = std::string(code);
+      break;
+    }
+  }
+  TObject::destroy(dialog);
+  return result;
 }
 
 std::optional<std::string> askSearch(const std::string& previous) {

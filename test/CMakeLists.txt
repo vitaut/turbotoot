@@ -3,13 +3,16 @@ add_executable(turbotoot_tests
   test_api_backend.cpp
   test_async_runner.cpp
   test_compose.cpp
+  test_connector.cpp
   test_emoji_catalog.cpp
   test_html.cpp
   test_http.cpp
   test_image.cpp
   test_mastodon_json.cpp
   test_mock_backend.cpp
+  test_oauth.cpp
   test_session.cpp
+  test_storage.cpp
   test_text_layout.cpp
   test_time_format.cpp
   test_unicode.cpp)

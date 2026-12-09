@@ -4,18 +4,20 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
 
-#include "core/api_backend.h"
 #include "core/compose.h"
+#include "core/connector.h"
 #include "core/error.h"
 #include "core/strings.h"
 #include "mock/mock_backend.h"
 #include "net/curl_client.h"
+#include "platform/platform.h"
 #include "ui/app.h"
 #include "ui/art.h"
 #include "ui/theme.h"
@@ -26,11 +28,13 @@ using namespace turbotoot;
 
 constexpr std::string_view usage = R"(Usage: turbotoot [options]
 
-A Mastodon client for the terminal in the style of Turbo Pascal. Without
---instance it runs against a built-in offline demo instance.
+A Mastodon client for the terminal in the style of Turbo Pascal. It opens the
+instance used last time, or a built-in offline demo instance the first time.
+Sign in with File > Sign in.
 
 Options:
   --instance=ADDRESS  connect to a Mastodon instance such as mastodon.social
+  --demo              use the offline demo instance
   --timeline=NAME     start with home, local, federated, notifications,
                       bookmarks or favourites
   --text-only         show avatars and custom emojis as text, not pictures
@@ -41,9 +45,9 @@ Options:
   -v, --version       show the version and exit
 
 Environment:
-  TURBOTOOT_ACCESS_TOKEN  access token of your account on the --instance
-                          server, from Preferences > Development there.
-                          Without it only public timelines can be read.
+  TURBOTOOT_ACCESS_TOKEN  access token to use on the --instance server
+                          instead of signing in, from Preferences >
+                          Development there
 )";
 
 constexpr std::string_view tokenVariable = "TURBOTOOT_ACCESS_TOKEN";
@@ -51,8 +55,9 @@ constexpr std::string_view tokenVariable = "TURBOTOOT_ACCESS_TOKEN";
 struct CommandLine {
   ui::Options options;
   bool startSourceGiven = false;
-  std::string instance;  // The normalized address, empty for the demo.
+  std::string instance;  // The normalized address, empty if not given.
   bool plainHttp = false;
+  bool demo = false;
   bool textOnly = false;
   bool ansiColors = false;
   int latencyMs = 250;
@@ -90,6 +95,8 @@ std::variant<CommandLine, int> parse(int argc, char** argv) {
       result.textOnly = true;
     } else if (arg == "--ansi-colors") {
       result.ansiColors = true;
+    } else if (arg == "--demo") {
+      result.demo = true;
     } else if (arg == "--no-mouse") {
       result.options.mouse = false;
     } else if (const auto address = value("--instance")) {
@@ -120,14 +127,22 @@ std::variant<CommandLine, int> parse(int argc, char** argv) {
       return 2;
     }
   }
+  if (result.demo && !result.instance.empty()) {
+    fmt::print(stderr, "turbotoot: --demo and --instance cannot be used together\n");
+    return 2;
+  }
   return result;
 }
 
-std::shared_ptr<Backend> connectTo(const std::string& baseUrl, std::string token) {
-  net::CurlOptions options;
-  options.userAgent = fmt::format("turbotoot/{}", TURBOTOOT_VERSION);
-  return std::make_shared<ApiBackend>(std::make_shared<net::CurlClient>(std::move(options)),
-                                      baseUrl, std::move(token));
+std::shared_ptr<Connector> makeConnector() {
+  const std::filesystem::path directory = platform::configDirectory();
+  auto makeClient = [] {
+    net::CurlOptions options;
+    options.userAgent = fmt::format("turbotoot/{}", TURBOTOOT_VERSION);
+    return std::make_shared<net::CurlClient>(std::move(options));
+  };
+  return std::make_shared<Connector>(makeClient, platform::systemSecretStore(directory / "tokens.json"),
+                                     directory / "settings.json");
 }
 
 }  // namespace
@@ -137,20 +152,27 @@ int main(int argc, char** argv) {
   if (const int* exitCode = std::get_if<int>(&parsed)) return *exitCode;
   CommandLine commandLine = std::get<CommandLine>(parsed);
 
-  const char* tokenValue = std::getenv(std::string(tokenVariable).c_str());
-  const std::string token(strings::trim(tokenValue ? tokenValue : ""));
-  // The token belongs to the --instance server and is never sent elsewhere.
-  commandLine.options.connect = [instance = commandLine.instance, token](const std::string& address) {
-    return connectTo("https://" + address, address == instance ? token : std::string());
-  };
+  auto connector = makeConnector();
+  std::string& instance = commandLine.instance;
+  if (!instance.empty()) {
+    if (commandLine.plainHttp) connector->allowPlainHttp(instance);
+    // The token belongs to the --instance server and is never sent elsewhere.
+    const char* value = std::getenv(std::string(tokenVariable).c_str());
+    const std::string token(strings::trim(value ? value : ""));
+    if (!token.empty()) connector->overrideToken(instance, token);
+  } else if (!commandLine.demo) {
+    instance = connector->lastInstance();
+  }
+  commandLine.options.connector = connector;
+  commandLine.options.instance = instance;
 
   std::shared_ptr<Backend> backend;
   try {
-    if (commandLine.instance.empty()) {
+    if (instance.empty()) {
       const std::chrono::milliseconds latency(commandLine.latencyMs);
       backend = std::make_shared<MockBackend>(MockOptions{latency, latency / 2});
     } else {
-      backend = connectTo((commandLine.plainHttp ? "http://" : "https://") + commandLine.instance, token);
+      backend = connector->connect(instance);
     }
   } catch (const ApiError& e) {
     fmt::print(stderr, "turbotoot: {}\n", describe(e.error()));

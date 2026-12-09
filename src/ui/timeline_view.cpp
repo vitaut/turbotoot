@@ -229,10 +229,11 @@ std::vector<TimelineView::Line> TimelineView::buildFooter() const {
   };
   std::vector<Line> footer;
   if (progress.error) {
-    const bool retry = progress.error->kind != ErrorKind::Unauthorized;
-    for (const std::string& text : text::wrapToStrings(
-             "\u203C " + describe(*progress.error) + (retry ? ". Press F5 to try again." : "."),
-             textWidth()))
+    const char* advice = progress.error->kind != ErrorKind::Unauthorized ? ". Press F5 to try again."
+                         : session_.signedIn() ? ". Sign in again with File > Sign in."
+                                               : ". Sign in with File > Sign in.";
+    for (const std::string& text :
+         text::wrapToStrings("\u203C " + describe(*progress.error) + advice, textWidth()))
       footer.push_back(line(text, colors::error));
   } else if (progress.loading) {
     footer.push_back(line(progress.items == 0 ? "Loading\u2026" : "Loading older toots\u2026", colors::dim));

@@ -47,3 +47,20 @@ find_package(Threads REQUIRED)
 # libcurl comes from the system, which also provides the TLS library and its
 # certificate store and keeps both updated.
 find_package(CURL 7.68 REQUIRED)
+
+# On Linux and the BSDs, access tokens go to the Secret Service (GNOME Keyring,
+# KWallet) through libsecret if it is installed, and to a private file if not.
+set(TURBOTOOT_LIBSECRET_FOUND OFF)
+if (UNIX AND NOT APPLE)
+  option(TURBOTOOT_USE_LIBSECRET "Keep access tokens in the Secret Service" ON)
+  if (TURBOTOOT_USE_LIBSECRET)
+    find_package(PkgConfig QUIET)
+    if (PkgConfig_FOUND)
+      pkg_check_modules(LIBSECRET QUIET IMPORTED_TARGET libsecret-1)
+      set(TURBOTOOT_LIBSECRET_FOUND ${LIBSECRET_FOUND})
+    endif ()
+    if (NOT TURBOTOOT_LIBSECRET_FOUND)
+      message(STATUS "libsecret not found: access tokens will be kept in a private file")
+    endif ()
+  endif ()
+endif ()

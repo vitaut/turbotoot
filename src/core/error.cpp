@@ -21,6 +21,8 @@ std::string describe(const Error& error) {
       return fmt::format("Not found: {}", error.message);
     case ErrorKind::Parse:
       return fmt::format("Unexpected response: {}", error.message);
+    case ErrorKind::Storage:
+      return fmt::format("Storage error: {}", error.message);
     case ErrorKind::Internal:
       return fmt::format("Internal error: {}", error.message);
   }

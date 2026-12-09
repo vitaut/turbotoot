@@ -16,6 +16,7 @@ enum class ErrorKind {
   Unauthorized,  // HTTP 401/403: the token is missing, invalid or lacks a scope.
   NotFound,      // HTTP 404.
   Parse,         // The response was not the expected JSON.
+  Storage,       // Settings or credentials could not be read or saved.
   Internal,      // A bug or an unexpected exception.
 };
 

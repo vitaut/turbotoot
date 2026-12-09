@@ -46,9 +46,14 @@ class Client {
 std::string percentEncode(std::string_view text);
 std::string percentDecode(std::string_view text);
 
-// Builds "?a=1&b=2" from the parameters with non-empty values, or "" if there
-// are none.
-std::string queryString(const std::vector<std::pair<std::string_view, std::string_view>>& params);
+using Parameters = std::vector<std::pair<std::string_view, std::string_view>>;
+
+// Builds "a=1&b=2" from the parameters with non-empty values, for query
+// strings and application/x-www-form-urlencoded bodies.
+std::string formEncode(const Parameters& params);
+
+// Returns "?" and formEncode(params), or "" if no parameter has a value.
+std::string queryString(const Parameters& params);
 
 // Returns the decoded value of a query parameter of `url`.
 std::optional<std::string> queryParameter(std::string_view url, std::string_view name);

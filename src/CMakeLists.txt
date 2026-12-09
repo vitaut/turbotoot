@@ -4,14 +4,19 @@ add_library(turbotoot_core STATIC
   core/api_backend.cpp
   core/async_runner.cpp
   core/compose.cpp
+  core/connector.cpp
   core/emoji_catalog.cpp
   core/error.cpp
+  core/files.cpp
   core/html.cpp
   core/http.cpp
   core/image.cpp
   core/mastodon_json.cpp
   core/model.cpp
+  core/oauth.cpp
+  core/secret_store.cpp
   core/session.cpp
+  core/settings.cpp
   core/text_layout.cpp
   core/time_format.cpp
   core/unicode.cpp
@@ -27,6 +32,26 @@ add_library(turbotoot_net STATIC
 target_link_libraries(turbotoot_net
   PUBLIC turbotoot_core
   PRIVATE turbotoot_warnings CURL::libcurl fmt::fmt)
+
+# Operating system services: the keychain, the web browser and the location
+# of the settings.
+add_library(turbotoot_platform STATIC
+  platform/browser.cpp
+  platform/paths.cpp
+  platform/system_secret_store.cpp)
+target_link_libraries(turbotoot_platform
+  PUBLIC turbotoot_core
+  PRIVATE turbotoot_warnings)
+if(APPLE)
+  target_sources(turbotoot_platform PRIVATE platform/keychain.cpp)
+  target_link_libraries(turbotoot_platform PRIVATE "-framework Security" "-framework CoreFoundation")
+elseif(WIN32)
+  target_link_libraries(turbotoot_platform PRIVATE shell32)
+elseif(TURBOTOOT_LIBSECRET_FOUND)
+  target_sources(turbotoot_platform PRIVATE platform/libsecret.cpp)
+  target_compile_definitions(turbotoot_platform PRIVATE TURBOTOOT_HAVE_LIBSECRET)
+  target_link_libraries(turbotoot_platform PRIVATE PkgConfig::LIBSECRET)
+endif()
 
 # An offline Mastodon server built from the sample data, used by the demo and
 # by the tests.
@@ -57,5 +82,6 @@ add_executable(turbotoot
   ui/timeline_view.cpp)
 target_compile_definitions(turbotoot PRIVATE TURBOTOOT_VERSION="${PROJECT_VERSION}")
 target_link_libraries(turbotoot PRIVATE
-  turbotoot_core turbotoot_mock turbotoot_net turbotoot_warnings tvision::tvision fmt::fmt)
+  turbotoot_core turbotoot_mock turbotoot_net turbotoot_platform turbotoot_warnings tvision::tvision
+  fmt::fmt)
 install(TARGETS turbotoot)

@@ -90,16 +90,21 @@ std::string percentDecode(std::string_view text) {
   return result;
 }
 
-std::string queryString(const std::vector<std::pair<std::string_view, std::string_view>>& params) {
+std::string formEncode(const Parameters& params) {
   std::string result;
   for (const auto& [name, value] : params) {
     if (value.empty()) continue;
-    result += result.empty() ? '?' : '&';
+    if (!result.empty()) result += '&';
     result += percentEncode(name);
     result += '=';
     result += percentEncode(value);
   }
   return result;
+}
+
+std::string queryString(const Parameters& params) {
+  std::string form = formEncode(params);
+  return form.empty() ? form : "?" + form;
 }
 
 std::optional<std::string> queryParameter(std::string_view url, std::string_view name) {

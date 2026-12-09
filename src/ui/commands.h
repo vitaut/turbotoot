@@ -6,6 +6,8 @@ namespace turbotoot::ui {
 // 256, so user commands live in 100-255 and broadcasts from 1000 up.
 enum Command : unsigned short {
   cmConnect = 100,
+  cmSignIn,
+  cmSignOut,
   cmPreferences,
   cmInsertEmoji,
   cmNewToot,
@@ -34,6 +36,9 @@ enum Command : unsigned short {
   cmFocusComposer,
   cmKeyboardHelp,
   cmAbout,
+  cmRunLater,     // Runs the actions queued by Application::later.
+  cmCopyLink,     // In the sign-in dialog.
+  cmOpenBrowser,  // In the sign-in dialog.
 
   // Broadcasts.
   cmSessionChanged = 1000,  // Session data changed; views redraw.

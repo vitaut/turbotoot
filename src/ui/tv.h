@@ -7,6 +7,7 @@
 #define Uses_TBackground
 #define Uses_TButton
 #define Uses_TCheckBoxes
+#define Uses_TClipboard
 #define Uses_TColorAttr
 #define Uses_TDeskTop
 #define Uses_TDialog
@@ -26,6 +27,7 @@
 #define Uses_TMenuBar
 #define Uses_TMenuItem
 #define Uses_TPalette
+#define Uses_TParamText
 #define Uses_TProgram
 #define Uses_TRadioButtons
 #define Uses_TRect

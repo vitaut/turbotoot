@@ -9,6 +9,11 @@
 
 namespace turbotoot {
 
+// Throws ApiError unless `response` is successful, with the explanation from a
+// Mastodon error response. `anonymousApiCall` is true for API requests made
+// without an access token.
+void checkResponse(const http::Response& response, bool anonymousApiCall);
+
 // Talks to a Mastodon server, or another server that implements the Mastodon
 // API, through its REST API. Thread-safe if the HTTP client is.
 class ApiBackend final : public Backend {

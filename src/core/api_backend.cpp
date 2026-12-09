@@ -54,8 +54,9 @@ std::string errorMessage(const http::Response& response) {
   return text::truncate(message, maxMessageWidth);
 }
 
-// `anonymousApiCall` is true for API requests made without an access token.
-void check(const http::Response& response, bool anonymousApiCall) {
+}  // namespace
+
+void checkResponse(const http::Response& response, bool anonymousApiCall) {
   if (response.status >= 200 && response.status < 300) return;
   Error error{ErrorKind::Http, errorMessage(response), response.status, std::nullopt};
   switch (response.status) {
@@ -75,6 +76,8 @@ void check(const http::Response& response, bool anonymousApiCall) {
   }
   throw ApiError(std::move(error));
 }
+
+namespace {
 
 // Pages follow the Link header when there is one. Without it, as with some
 // non-Mastodon servers, id-ordered lists continue from the last id.
@@ -116,7 +119,7 @@ http::Response ApiBackend::send(http::Request request, Access access) {
   request.headers.emplace_back("Accept", "application/json");
   if (signedIn()) request.headers.emplace_back("Authorization", "Bearer " + accessToken_);
   http::Response response = client_->send(request);
-  check(response, !signedIn());
+  checkResponse(response, !signedIn());
   return response;
 }
 
@@ -239,7 +242,7 @@ std::vector<std::uint8_t> ApiBackend::fetchMedia(const std::string& url) {
   request.url = url;
   request.headers.emplace_back("Accept", "image/*");
   const http::Response response = client_->send(request);
-  check(response, false);
+  checkResponse(response, false);
   return {response.body.begin(), response.body.end()};
 }
 

@@ -3,50 +3,17 @@
 #include <doctest.h>
 #include <fmt/format.h>
 
-#include <deque>
 #include <functional>
 
 #include "core/error.h"
-#include "core/strings.h"
+#include "fake_http.h"
 #include "mock/resources.h"
 
 using namespace turbotoot;
+using namespace turbotoot::testing;
 using namespace std::chrono_literals;
 
 namespace {
-
-// Records requests and answers them with queued responses.
-class FakeClient : public http::Client {
- public:
-  http::Response send(const http::Request& request) override {
-    requests.push_back(request);
-    if (responses.empty()) throw ApiError(ErrorKind::Network, "Could not resolve host");
-    http::Response response = std::move(responses.front());
-    responses.pop_front();
-    return response;
-  }
-
-  void shutDown() override { stopped = true; }
-
-  void reply(int status, std::string body, http::Headers headers = {}) {
-    responses.push_back({status, std::move(headers), std::move(body)});
-  }
-
-  const http::Request& last() const {
-    REQUIRE_FALSE(requests.empty());
-    return requests.back();
-  }
-
-  std::vector<http::Request> requests;
-  std::deque<http::Response> responses;
-  bool stopped = false;
-};
-
-std::optional<std::string> header(const http::Request& request, std::string_view name) {
-  for (const auto& [key, value] : request.headers)
-    if (strings::equalsIgnoreCase(key, name)) return value;
-  return std::nullopt;
-}
 
 std::string statusJson(std::string_view id, bool reblogged = false) {
   return fmt::format(R"({{"id": "{}", "content": "<p>hi</p>", "reblogged": {},
@@ -56,16 +23,6 @@ std::string statusJson(std::string_view id, bool reblogged = false) {
 
 std::string sample(std::string_view file) {
   return std::string(resources::text("data/mock/" + std::string(file)));
-}
-
-Error failure(auto call) {
-  try {
-    call();
-  } catch (const ApiError& e) {
-    return e.error();
-  }
-  FAIL("expected an ApiError");
-  return {};
 }
 
 struct Fixture {
