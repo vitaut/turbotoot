@@ -26,24 +26,50 @@ Session::Session(std::shared_ptr<Backend> backend, AsyncRunner& runner)
     : backend_(std::move(backend)), runner_(runner) {}
 
 void Session::start() {
-  runner_.submit([backend = backend_] { return backend->instance(); },
-                 [this](Result<mastodon::Instance> result) {
-                   if (!result) return report(result.error(), "Connecting to the instance");
-                   instance_ = std::move(result).value();
-                   if (listener_) listener_->accountChanged();
-                 });
-  runner_.submit([backend = backend_] { return backend->verifyCredentials(); },
-                 [this](Result<mastodon::Account> result) {
-                   if (!result) return report(result.error(), "Logging in");
-                   account_ = std::move(result).value();
-                   if (listener_) listener_->accountChanged();
-                 });
-  runner_.submit([backend = backend_] { return backend->customEmojis(); },
-                 [this](Result<std::vector<mastodon::CustomEmoji>> result) {
-                   if (!result) return report(result.error(), "Loading custom emojis");
-                   emojis_ = EmojiCatalog(std::move(result).value());
-                   if (listener_) listener_->emojisChanged();
-                 });
+  submit([](Backend& backend) { return backend.instance(); },
+         [this](Result<mastodon::Instance> result) {
+           if (!result) return report(result.error(), "Connecting to the instance");
+           instance_ = std::move(result).value();
+           if (listener_) listener_->accountChanged();
+         });
+  if (signedIn()) {
+    submit([](Backend& backend) { return backend.verifyCredentials(); },
+           [this](Result<mastodon::Account> result) {
+             if (!result) return report(result.error(), "Logging in");
+             account_ = std::move(result).value();
+             if (listener_) listener_->accountChanged();
+           });
+  }
+  submit([](Backend& backend) { return backend.customEmojis(); },
+         [this](Result<std::vector<mastodon::CustomEmoji>> result) {
+           if (!result) return report(result.error(), "Loading custom emojis");
+           emojis_ = EmojiCatalog(std::move(result).value());
+           if (listener_) listener_->emojisChanged();
+         });
+}
+
+void Session::connect(std::shared_ptr<Backend> backend) {
+  backend_->shutDown();
+  backend_ = std::move(backend);
+  ++epoch_;
+  instance_ = {};
+  account_ = {};
+  emojis_ = {};
+  for (Feed<Status>& timeline : timelines_) timeline = {};
+  notifications_ = {};
+  lastReadNotification_.clear();
+  search_ = {};
+  images_.clear();
+  if (listener_) {
+    listener_->accountChanged();
+    for (TimelineKind kind : {TimelineKind::Home, TimelineKind::Local, TimelineKind::Federated,
+                              TimelineKind::Bookmarks, TimelineKind::Favourites})
+      listener_->timelineChanged(kind);
+    listener_->notificationsChanged();
+    listener_->searchChanged();
+    listener_->emojisChanged();
+  }
+  start();
 }
 
 std::string Session::handle(const mastodon::Account& account) const {
@@ -63,16 +89,17 @@ void Session::refresh(TimelineKind kind) {
   requested.error.reset();
   const unsigned generation = ++timelineGenerations_[indexOf(kind)];
   if (listener_) listener_->timelineChanged(kind);
-  runner_.submit(
-      [backend = backend_, kind] { return backend->timeline(kind, PageRequest{{}, pageSize}); },
-      [this, kind, generation](Result<std::vector<Status>> result) {
+  submit(
+      [kind](Backend& backend) { return backend.timeline(kind, PageRequest{{}, pageSize}); },
+      [this, kind, generation](Result<Page<Status>> result) {
         if (timelineGenerations_[indexOf(kind)] != generation) return;
         Feed<Status>& timeline = feed(kind);
         timeline.loading = false;
         if (result) {
-          timeline.items = std::move(result).value();
+          timeline.items = std::move(result.value().items);
+          timeline.next = std::move(result.value().next);
           timeline.loaded = true;
-          timeline.exhausted = timeline.items.empty();
+          timeline.exhausted = timeline.items.empty() || timeline.next.empty();
         } else {
           timeline.error = result.error();
           report(result.error(), "Loading the timeline");
@@ -88,17 +115,19 @@ void Session::loadOlder(TimelineKind kind) {
   requested.error.reset();
   const unsigned generation = timelineGenerations_[indexOf(kind)];
   if (listener_) listener_->timelineChanged(kind);
-  runner_.submit(
-      [backend = backend_, kind, page = PageRequest{requested.items.back().id, pageSize}] {
-        return backend->timeline(kind, page);
+  submit(
+      [kind, page = PageRequest{requested.next, pageSize}](Backend& backend) {
+        return backend.timeline(kind, page);
       },
-      [this, kind, generation](Result<std::vector<Status>> result) {
+      [this, kind, generation](Result<Page<Status>> result) {
         if (timelineGenerations_[indexOf(kind)] != generation) return;
         Feed<Status>& timeline = feed(kind);
         timeline.loading = false;
         if (result) {
-          timeline.exhausted = result.value().empty();
-          appendNew(timeline.items, std::move(result).value());
+          Page<Status>& page = result.value();
+          timeline.exhausted = page.items.empty() || page.next.empty();
+          timeline.next = std::move(page.next);
+          appendNew(timeline.items, std::move(page.items));
         } else {
           timeline.error = result.error();
           report(result.error(), "Loading older posts");
@@ -112,20 +141,21 @@ void Session::refreshNotifications() {
   notifications_.error.reset();
   const unsigned generation = ++notificationGeneration_;
   if (listener_) listener_->notificationsChanged();
-  runner_.submit([backend = backend_] { return backend->notifications(PageRequest{{}, pageSize}); },
-                 [this, generation](Result<std::vector<mastodon::Notification>> result) {
-                   if (notificationGeneration_ != generation) return;
-                   notifications_.loading = false;
-                   if (result) {
-                     notifications_.items = std::move(result).value();
-                     notifications_.loaded = true;
-                     notifications_.exhausted = notifications_.items.empty();
-                   } else {
-                     notifications_.error = result.error();
-                     report(result.error(), "Loading notifications");
-                   }
-                   if (listener_) listener_->notificationsChanged();
-                 });
+  submit([](Backend& backend) { return backend.notifications(PageRequest{{}, pageSize}); },
+         [this, generation](Result<Page<mastodon::Notification>> result) {
+           if (notificationGeneration_ != generation) return;
+           notifications_.loading = false;
+           if (result) {
+             notifications_.items = std::move(result.value().items);
+             notifications_.next = std::move(result.value().next);
+             notifications_.loaded = true;
+             notifications_.exhausted = notifications_.items.empty() || notifications_.next.empty();
+           } else {
+             notifications_.error = result.error();
+             report(result.error(), "Loading notifications");
+           }
+           if (listener_) listener_->notificationsChanged();
+         });
 }
 
 void Session::loadOlderNotifications() {
@@ -133,16 +163,18 @@ void Session::loadOlderNotifications() {
   notifications_.loading = true;
   const unsigned generation = notificationGeneration_;
   if (listener_) listener_->notificationsChanged();
-  runner_.submit(
-      [backend = backend_, page = PageRequest{notifications_.items.back().id, pageSize}] {
-        return backend->notifications(page);
+  submit(
+      [page = PageRequest{notifications_.next, pageSize}](Backend& backend) {
+        return backend.notifications(page);
       },
-      [this, generation](Result<std::vector<mastodon::Notification>> result) {
+      [this, generation](Result<Page<mastodon::Notification>> result) {
         if (notificationGeneration_ != generation) return;
         notifications_.loading = false;
         if (result) {
-          notifications_.exhausted = result.value().empty();
-          appendNew(notifications_.items, std::move(result).value());
+          Page<mastodon::Notification>& page = result.value();
+          notifications_.exhausted = page.items.empty() || page.next.empty();
+          notifications_.next = std::move(page.next);
+          appendNew(notifications_.items, std::move(page.items));
         } else {
           notifications_.error = result.error();
           report(result.error(), "Loading older notifications");
@@ -172,18 +204,18 @@ void Session::search(std::string query) {
   search_.error.reset();
   const unsigned generation = ++searchGeneration_;
   if (listener_) listener_->searchChanged();
-  runner_.submit([backend = backend_, query = std::move(query)] { return backend->search(query); },
-                 [this, generation](Result<SearchResults> result) {
-                   if (searchGeneration_ != generation) return;
-                   search_.loading = false;
-                   if (result) {
-                     search_.results = std::move(result).value();
-                   } else {
-                     search_.error = result.error();
-                     report(result.error(), "Searching");
-                   }
-                   if (listener_) listener_->searchChanged();
-                 });
+  submit([query = std::move(query)](Backend& backend) { return backend.search(query); },
+         [this, generation](Result<SearchResults> result) {
+           if (searchGeneration_ != generation) return;
+           search_.loading = false;
+           if (result) {
+             search_.results = std::move(result).value();
+           } else {
+             search_.error = result.error();
+             report(result.error(), "Searching");
+           }
+           if (listener_) listener_->searchChanged();
+         });
 }
 
 void Session::toggleReblog(const std::string& statusId) {
@@ -212,8 +244,8 @@ void Session::toggle(const std::string& id, bool Status::*flag, int Status::*cou
     };
   };
   update(id, set(enable));
-  runner_.submit(
-      [backend = backend_, request, id, enable] { return ((*backend).*request)(id, enable); },
+  submit(
+      [request, id, enable](Backend& backend) { return (backend.*request)(id, enable); },
       [this, id, enable, set, action = std::string(action)](Result<Status> result) {
         if (result) {
           update(id, [&](Status& s) { s = result.value(); });
@@ -225,9 +257,15 @@ void Session::toggle(const std::string& id, bool Status::*flag, int Status::*cou
 }
 
 void Session::post(NewStatus status, PostCallback done) {
+  // Unlike other requests, the caller hears about the outcome even after
+  // connect(), but the toot is only added to the timelines of its own server.
   runner_.submit(
       [backend = backend_, status = std::move(status)] { return backend->post(status); },
-      [this, done = std::move(done)](Result<Status> result) {
+      [this, epoch = epoch_, done = std::move(done)](Result<Status> result) {
+        if (epoch != epoch_) {
+          if (done) done(result);
+          return;
+        }
         if (result) {
           const Status& posted = result.value();
           const bool isPublic = posted.visibility == mastodon::Visibility::Public;
@@ -251,9 +289,9 @@ const image::Image* Session::image(const std::string& url) {
   if (url.empty()) return nullptr;
   auto [it, inserted] = images_.try_emplace(url);
   if (inserted) {
-    runner_.submit(
-        [backend = backend_, url] {
-          const std::vector<std::uint8_t> bytes = backend->fetchMedia(url);
+    submit(
+        [url](Backend& backend) {
+          const std::vector<std::uint8_t> bytes = backend.fetchMedia(url);
           std::string error;
           auto decoded = image::decode(bytes, &error);
           if (!decoded) throw ApiError(ErrorKind::Parse, "cannot decode " + url + ": " + error);

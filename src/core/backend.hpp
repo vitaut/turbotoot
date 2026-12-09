@@ -11,8 +11,18 @@ namespace turbotoot {
 enum class TimelineKind { Home, Local, Federated, Bookmarks, Favourites };
 
 struct PageRequest {
-  std::string maxId;  // Only return items older than this id; empty for the newest.
+  std::string maxId;  // Page::next of the previous page; empty for the newest page.
   int limit = 20;
+};
+
+// A page of a timeline or of the notifications, newest first.
+template <typename T>
+struct Page {
+  std::vector<T> items;
+  // Where the next older page starts, to be passed as PageRequest::maxId.
+  // Empty if there is nothing older. Not necessarily the id of the last item:
+  // bookmarks and favourites are paginated by when they were made.
+  std::string next;
 };
 
 struct NewStatus {
@@ -23,11 +33,7 @@ struct NewStatus {
   bool sensitive = false;
 };
 
-struct SearchResults {
-  std::vector<mastodon::Account> accounts;
-  std::vector<mastodon::Status> statuses;
-  std::vector<mastodon::Tag> hashtags;
-};
+using mastodon::SearchResults;
 
 // The Mastodon operations turbotoot uses. Calls block, so they are made from
 // AsyncRunner worker threads, possibly concurrently. Failures are reported by
@@ -36,10 +42,19 @@ class Backend {
  public:
   virtual ~Backend() = default;
 
+  // Whether requests are made on behalf of an account. If not, only public
+  // information is available and the other calls fail with
+  // ErrorKind::Unauthorized. Never changes.
+  virtual bool signedIn() const = 0;
+
+  // Makes requests in progress fail soon and later ones fail at once, so that
+  // the backend can be discarded without waiting for slow servers.
+  virtual void shutDown() {}
+
   virtual mastodon::Instance instance() = 0;
   virtual mastodon::Account verifyCredentials() = 0;
-  virtual std::vector<mastodon::Status> timeline(TimelineKind kind, const PageRequest& page) = 0;
-  virtual std::vector<mastodon::Notification> notifications(const PageRequest& page) = 0;
+  virtual Page<mastodon::Status> timeline(TimelineKind kind, const PageRequest& page) = 0;
+  virtual Page<mastodon::Notification> notifications(const PageRequest& page) = 0;
   virtual std::vector<mastodon::CustomEmoji> customEmojis() = 0;
   virtual SearchResults search(const std::string& query) = 0;
   virtual mastodon::Status post(const NewStatus& status) = 0;

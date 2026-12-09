@@ -36,6 +36,11 @@ bool newestFirst(const std::vector<Status>& statuses) {
   });
 }
 
+// Returns the newest page of a timeline.
+std::vector<Status> newest(MockBackend& backend, TimelineKind kind, int limit = 20) {
+  return backend.timeline(kind, {{}, limit}).items;
+}
+
 }  // namespace
 
 TEST_CASE("every embedded sample file is present") {
@@ -56,48 +61,51 @@ TEST_CASE("the sample instance and account load") {
 TEST_CASE("timelines are paginated newest first") {
   MockBackend backend;
   const auto first = backend.timeline(TimelineKind::Federated, {});
-  REQUIRE(first.size() == 20);
-  CHECK(newestFirst(first));
-  CHECK(first.front().account.acct == "retro@fosstodon.org");
+  REQUIRE(first.items.size() == 20);
+  CHECK(newestFirst(first.items));
+  CHECK(first.items.front().account.acct == "retro@fosstodon.org");
+  CHECK(first.next == first.items.back().id);
 
-  const auto second = backend.timeline(TimelineKind::Federated, {first.back().id, 20});
-  REQUIRE_FALSE(second.empty());
-  CHECK(mastodon::olderId(second.front().id, first.back().id));
-  CHECK(backend.timeline(TimelineKind::Federated, {second.back().id, 20}).empty());
+  const auto second = backend.timeline(TimelineKind::Federated, {first.next, 20});
+  REQUIRE_FALSE(second.items.empty());
+  CHECK(mastodon::olderId(second.items.front().id, first.items.back().id));
+  const auto third = backend.timeline(TimelineKind::Federated, {second.next, 20});
+  CHECK(third.items.empty());
+  CHECK(third.next.empty());
 
-  const auto home = backend.timeline(TimelineKind::Home, {{}, 50});
+  const auto home = newest(backend, TimelineKind::Home, 50);
   CHECK(std::any_of(home.begin(), home.end(), [](const Status& s) { return s.reblog != nullptr; }));
-  const auto local = backend.timeline(TimelineKind::Local, {{}, 50});
+  const auto local = newest(backend, TimelineKind::Local, 50);
   CHECK(std::all_of(local.begin(), local.end(),
                     [](const Status& s) { return s.account.acct.find('@') == std::string::npos; }));
 }
 
 TEST_CASE("bookmarks and favourites collect the flagged statuses") {
   MockBackend backend;
-  const auto bookmarks = backend.timeline(TimelineKind::Bookmarks, {});
+  const auto bookmarks = newest(backend, TimelineKind::Bookmarks);
   REQUIRE_FALSE(bookmarks.empty());
   CHECK(std::all_of(bookmarks.begin(), bookmarks.end(), [](const Status& s) { return s.bookmarked; }));
   CHECK(newestFirst(bookmarks));
 
-  const Status unmarked = backend.timeline(TimelineKind::Federated, {}).front();
+  const Status unmarked = newest(backend, TimelineKind::Federated).front();
   REQUIRE_FALSE(unmarked.bookmarked);
   CHECK(backend.setBookmarked(unmarked.id, true).bookmarked);
-  CHECK(backend.timeline(TimelineKind::Bookmarks, {}).front().id == unmarked.id);
+  CHECK(newest(backend, TimelineKind::Bookmarks).front().id == unmarked.id);
 }
 
 TEST_CASE("interactions update every copy of a status") {
   MockBackend backend;
-  const Status before = backend.timeline(TimelineKind::Federated, {}).front();
+  const Status before = newest(backend, TimelineKind::Federated).front();
   const Status after = backend.setFavourited(before.id, true);
   CHECK(after.favourited);
   CHECK(after.favouritesCount == before.favouritesCount + 1);
   CHECK(backend.setFavourited(before.id, true).favouritesCount == after.favouritesCount);
-  const Status inHome = backend.timeline(TimelineKind::Home, {}).front();
+  const Status inHome = newest(backend, TimelineKind::Home).front();
   CHECK(inHome.id == before.id);
   CHECK(inHome.favourited);
 
   // Boosted statuses are found inside the boosts that wrap them.
-  const auto home = backend.timeline(TimelineKind::Home, {{}, 50});
+  const auto home = newest(backend, TimelineKind::Home, 50);
   const auto boost = std::find_if(home.begin(), home.end(), [](const Status& s) { return s.reblog; });
   REQUIRE(boost != home.end());
   const Status reblogged = backend.setReblogged(boost->reblog->id, !boost->reblog->reblogged);
@@ -126,12 +134,12 @@ TEST_CASE("posting formats the text and adds the status to the timelines") {
   REQUIRE(posted.emojis.size() == 1);
   CHECK(posted.emojis[0].shortcode == "blob_smile");
 
-  CHECK(backend.timeline(TimelineKind::Home, {}).front().id == posted.id);
-  CHECK(backend.timeline(TimelineKind::Local, {}).front().id == posted.id);
+  CHECK(newest(backend, TimelineKind::Home).front().id == posted.id);
+  CHECK(newest(backend, TimelineKind::Local).front().id == posted.id);
 
   const Status secret = backend.post({"psst", "", mastodon::Visibility::Unlisted, "", false});
-  CHECK(backend.timeline(TimelineKind::Home, {}).front().id == secret.id);
-  CHECK(backend.timeline(TimelineKind::Local, {}).front().id == posted.id);
+  CHECK(newest(backend, TimelineKind::Home).front().id == secret.id);
+  CHECK(newest(backend, TimelineKind::Local).front().id == posted.id);
   CHECK(mastodon::olderId(posted.id, secret.id));
 }
 
@@ -144,9 +152,9 @@ TEST_CASE("posting validates the text") {
 
 TEST_CASE("replies increment the reply count of their parent") {
   MockBackend backend;
-  const Status parent = backend.timeline(TimelineKind::Federated, {}).front();
+  const Status parent = newest(backend, TimelineKind::Federated).front();
   backend.post({"@retro agreed", "", mastodon::Visibility::Public, parent.id, false});
-  const auto federated = backend.timeline(TimelineKind::Federated, {});
+  const auto federated = newest(backend, TimelineKind::Federated);
   const auto updated = std::find_if(federated.begin(), federated.end(),
                                     [&](const Status& s) { return s.id == parent.id; });
   REQUIRE(updated != federated.end());

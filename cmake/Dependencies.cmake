@@ -43,3 +43,7 @@ if (TURBOTOOT_BUILD_TESTS)
 endif ()
 
 find_package(Threads REQUIRED)
+
+# libcurl comes from the system, which also provides the TLS library and its
+# certificate store and keeps both updated.
+find_package(CURL 7.68 REQUIRED)

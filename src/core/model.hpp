@@ -136,6 +136,12 @@ struct Instance {
   int charactersReservedPerUrl = 23;
 };
 
+struct SearchResults {
+  std::vector<Account> accounts;
+  std::vector<Status> statuses;
+  std::vector<Tag> hashtags;
+};
+
 // Mastodon status ids are decimal numbers that may exceed 64 bits, so they are
 // compared by length first. Returns true if `a` is older than `b`.
 bool olderId(std::string_view a, std::string_view b) noexcept;

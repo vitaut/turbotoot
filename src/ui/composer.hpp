@@ -63,6 +63,8 @@ class ComposerWindow : public ThemedWindow {
   void post();
   // Starts a reply to `status`, mentioning its author and the people it mentions.
   void startReply(const mastodon::Status& status);
+  // Keeps the text but makes it a new toot rather than a reply.
+  void forgetReply();
   void clear();
   void insertEmoji(std::string_view shortcode);
 

@@ -17,6 +17,19 @@ std::optional<TimelineKind> timelineKind(Source source) {
   return std::nullopt;
 }
 
+bool needsAccount(Source source) {
+  switch (source) {
+    case Source::Home:
+    case Source::Notifications:
+    case Source::Bookmarks:
+    case Source::Favourites: return true;
+    case Source::Local:
+    case Source::Federated:
+    case Source::Search: return false;
+  }
+  return false;
+}
+
 std::optional<Source> sourceForCommand(unsigned short command) {
   switch (command) {
     case cmShowHome: return Source::Home;

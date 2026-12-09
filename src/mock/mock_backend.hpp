@@ -31,10 +31,11 @@ class MockBackend final : public Backend {
   // Throws ApiError if the embedded sample data cannot be parsed.
   explicit MockBackend(MockOptions options = {});
 
+  bool signedIn() const override { return true; }
   mastodon::Instance instance() override;
   mastodon::Account verifyCredentials() override;
-  std::vector<mastodon::Status> timeline(TimelineKind kind, const PageRequest& page) override;
-  std::vector<mastodon::Notification> notifications(const PageRequest& page) override;
+  Page<mastodon::Status> timeline(TimelineKind kind, const PageRequest& page) override;
+  Page<mastodon::Notification> notifications(const PageRequest& page) override;
   std::vector<mastodon::CustomEmoji> customEmojis() override;
   SearchResults search(const std::string& query) override;
   mastodon::Status post(const NewStatus& status) override;

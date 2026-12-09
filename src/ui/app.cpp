@@ -21,7 +21,7 @@ namespace {
 // Status line hints for menu items, as in the Turbo Pascal IDE.
 const char* menuHint(ushort command) {
   switch (command) {
-    case cmConnect: return "Sign in to a Mastodon instance";
+    case cmConnect: return "Switch to another Mastodon instance";
     case cmDosShell: return "Leave turbotoot for a while ('fg' brings it back)";
     case cmQuit: return "Exit turbotoot";
     case cmUndo: return "Undo the last change in the composer";
@@ -106,7 +106,7 @@ Application::Application(std::shared_ptr<Backend> backend, Options appOptions)
   composer();
   showSource(options_.startSource);
   session_.start();
-  session_.refreshNotifications();
+  if (session_.signedIn()) session_.refreshNotifications();
   updateCommands();
 }
 
@@ -217,7 +217,9 @@ TRect Application::getTileRect() {
 }
 
 void Application::shutDown() {
-  // No background result may arrive while windows are torn down.
+  // No background result may arrive while windows are torn down, and slow
+  // servers must not hold up quitting.
+  session_.shutDown();
   runner_.stop();
   session_.setListener(nullptr);
   TApplication::shutDown();
@@ -315,6 +317,10 @@ void Application::updateCommands() {
     disableCommand(cmShowSearch);
   else
     enableCommand(cmShowSearch);
+  if (options_.connect)
+    enableCommand(cmConnect);
+  else
+    disableCommand(cmConnect);
 }
 
 void Application::accountChanged() { broadcast(cmSessionChanged); }
@@ -493,12 +499,26 @@ void Application::search() {
 }
 
 void Application::connect() {
-  if (const auto domain = askInstance())
-    notice(fmt::format("\003Signing in to {} needs the network layer, which this prototype does "
-                       "not have yet.\n\n\003Until then turbotoot keeps using its built-in offline "
-                       "demo instance.",
-                       *domain),
-           mfInformation | mfOKButton);
+  if (!options_.connect) return;
+  const auto address = askInstance();
+  if (!address) return;
+  std::shared_ptr<Backend> backend;
+  try {
+    backend = options_.connect(*address);
+  } catch (const ApiError& e) {
+    notice(fmt::format("\003Cannot connect to {}:\n\n\003{}", *address, describe(e.error())),
+           mfError | mfOKButton);
+    return;
+  }
+  session_.connect(std::move(backend));
+  lastSearch_.clear();
+  if (composer_) composer_->forgetReply();
+  Source source = source_;
+  if (source == Source::Search || (needsAccount(source) && !session_.signedIn()))
+    source = Source::Local;
+  showSource(source);
+  if (session_.signedIn()) session_.refreshNotifications();
+  showMessage(fmt::format("Connected to {}{}", *address, session_.signedIn() ? "" : ", signed out"));
 }
 
 void Application::preferences() {

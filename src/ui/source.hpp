@@ -19,6 +19,8 @@ inline constexpr Source navigatorSources[] = {Source::Home,      Source::Notific
                                                Source::Bookmarks, Source::Favourites};
 
 std::optional<TimelineKind> timelineKind(Source source);
+// Whether the source belongs to an account, so that it is empty when signed out.
+bool needsAccount(Source source);
 std::optional<Source> sourceForCommand(unsigned short command);
 unsigned short commandFor(Source source);
 std::string_view sourceIcon(Source source);

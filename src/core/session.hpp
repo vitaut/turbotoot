@@ -20,6 +20,7 @@ namespace turbotoot {
 template <typename T>
 struct Feed {
   std::vector<T> items;
+  std::string next;  // Page::next of the last page loaded.
   bool loading = false;
   bool loaded = false;     // The first page has arrived.
   bool exhausted = false;  // There is nothing older left to load.
@@ -64,6 +65,16 @@ class Session {
 
   // Loads the instance description, the user's account and the custom emojis.
   void start();
+
+  // Switches to another server: forgets everything loaded from the current
+  // one, ignores its answers still to come and calls start().
+  void connect(std::shared_ptr<Backend> backend);
+
+  // Cuts requests in progress short; call before stopping the runner.
+  void shutDown() { backend_->shutDown(); }
+
+  // Whether there is an account; see Backend::signedIn().
+  bool signedIn() const { return backend_->signedIn(); }
 
   const mastodon::Instance& instance() const { return instance_; }
   const mastodon::Account& account() const { return account_; }
@@ -121,6 +132,17 @@ class Session {
 
   using Toggle = mastodon::Status (Backend::*)(const std::string&, bool);
 
+  // Runs `work(Backend&)` in the background and `done(Result)` afterwards,
+  // unless connect() has switched servers in the meantime.
+  template <typename Work, typename Done>
+  void submit(Work work, Done done, Priority priority = Priority::Normal) {
+    runner_.submit([backend = backend_, work = std::move(work)] { return work(*backend); },
+                   [this, epoch = epoch_, done = std::move(done)](auto result) mutable {
+                     if (epoch == epoch_) done(std::move(result));
+                   },
+                   priority);
+  }
+
   Feed<mastodon::Status>& feed(TimelineKind kind);
   void toggle(const std::string& id, bool mastodon::Status::*flag, int mastodon::Status::*count,
               Toggle request, std::string_view action);
@@ -130,6 +152,7 @@ class Session {
 
   std::shared_ptr<Backend> backend_;
   AsyncRunner& runner_;
+  unsigned epoch_ = 0;  // Incremented by connect().
   SessionListener* listener_ = nullptr;
   mastodon::Instance instance_;
   mastodon::Account account_;

@@ -32,14 +32,17 @@ Error validationError(std::string message) {
 }
 
 // Returns the items older than request.maxId, newest first and at most
-// request.limit of them. `items` must be sorted newest first.
+// request.limit of them. `items` must be sorted newest first. Like Mastodon,
+// it only says there is nothing older when the page comes back empty.
 template <typename T>
-std::vector<T> page(const std::vector<T>& items, const PageRequest& request) {
-  std::vector<T> result;
+Page<T> page(const std::vector<T>& items, const PageRequest& request) {
+  Page<T> result;
   for (const T& item : items) {
-    if (int(result.size()) >= request.limit) break;
-    if (request.maxId.empty() || mastodon::olderId(item.id, request.maxId)) result.push_back(item);
+    if (int(result.items.size()) >= request.limit) break;
+    if (request.maxId.empty() || mastodon::olderId(item.id, request.maxId))
+      result.items.push_back(item);
   }
+  if (!result.items.empty()) result.next = result.items.back().id;
   return result;
 }
 
@@ -168,13 +171,13 @@ std::vector<Status> MockBackend::statuses(TimelineKind kind) const {
   return result;
 }
 
-std::vector<Status> MockBackend::timeline(TimelineKind kind, const PageRequest& request) {
+Page<Status> MockBackend::timeline(TimelineKind kind, const PageRequest& request) {
   simulate(options_.apiLatency);
   std::lock_guard lock(mutex_);
   return page(statuses(kind), request);
 }
 
-std::vector<mastodon::Notification> MockBackend::notifications(const PageRequest& request) {
+Page<mastodon::Notification> MockBackend::notifications(const PageRequest& request) {
   simulate(options_.apiLatency);
   std::lock_guard lock(mutex_);
   return page(notifications_, request);

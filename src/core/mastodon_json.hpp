@@ -16,6 +16,7 @@ Status parseStatus(std::string_view json);
 std::vector<Status> parseStatuses(std::string_view json);
 std::vector<Notification> parseNotifications(std::string_view json);
 std::vector<CustomEmoji> parseCustomEmojis(std::string_view json);
+SearchResults parseSearchResults(std::string_view json);
 // Accepts both /api/v2/instance and the legacy /api/v1/instance format.
 Instance parseInstance(std::string_view json);
 

@@ -197,6 +197,12 @@ void ComposerWindow::startReply(const mastodon::Status& status) {
   info_->drawView();
 }
 
+void ComposerWindow::forgetReply() {
+  replyToId_.clear();
+  replyToHandle_.clear();
+  info_->drawView();
+}
+
 void ComposerWindow::clear() {
   editor_->setText("");
   replyToId_.clear();

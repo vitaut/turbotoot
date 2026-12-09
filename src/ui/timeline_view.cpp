@@ -215,7 +215,7 @@ std::vector<TimelineView::Line> TimelineView::buildFooter() const {
   };
   const SearchState& search = session_.searchState();
   const auto kind = timelineKind(source_);
-  const State state =
+  const State progress =
       kind ? feedState(session_.timeline(*kind))
       : source_ == Source::Notifications
           ? feedState(session_.notifications())
@@ -228,17 +228,19 @@ std::vector<TimelineView::Line> TimelineView::buildFooter() const {
     return result;
   };
   std::vector<Line> footer;
-  if (state.error) {
+  if (progress.error) {
+    const bool retry = progress.error->kind != ErrorKind::Unauthorized;
     for (const std::string& text : text::wrapToStrings(
-             "\u203C " + describe(*state.error) + ". Press F5 to try again.", textWidth()))
+             "\u203C " + describe(*progress.error) + (retry ? ". Press F5 to try again." : "."),
+             textWidth()))
       footer.push_back(line(text, colors::error));
-  } else if (state.loading) {
-    footer.push_back(line(state.items == 0 ? "Loading\u2026" : "Loading older toots\u2026", colors::dim));
-  } else if (state.loaded && state.items == 0) {
+  } else if (progress.loading) {
+    footer.push_back(line(progress.items == 0 ? "Loading\u2026" : "Loading older toots\u2026", colors::dim));
+  } else if (progress.loaded && progress.items == 0) {
     footer.push_back(line(source_ == Source::Search ? "No results." : "Nothing here yet.", colors::dim));
-  } else if (state.exhausted) {
+  } else if (progress.exhausted) {
     footer.push_back(line("\u2219 end \u2219", colors::dim));
-  } else if (state.loaded) {
+  } else if (progress.loaded) {
     footer.push_back(line("\u25BC Older toots load as you scroll", colors::dim));
   }
   return footer;

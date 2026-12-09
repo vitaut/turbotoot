@@ -1,11 +1,13 @@
 # Mastodon client logic, text processing and image handling. Deliberately free
 # of any UI dependency so it can be unit tested and reused.
 add_library(turbotoot_core STATIC
+  core/api_backend.cpp
   core/async_runner.cpp
   core/compose.cpp
   core/emoji_catalog.cpp
   core/error.cpp
   core/html.cpp
+  core/http.cpp
   core/image.cpp
   core/mastodon_json.cpp
   core/model.cpp
@@ -18,6 +20,13 @@ target_include_directories(turbotoot_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(turbotoot_core
   PUBLIC Threads::Threads
   PRIVATE turbotoot_warnings fmt::fmt nlohmann_json::nlohmann_json stb_image)
+
+# HTTP over libcurl, kept apart so that the core and the tests do not need it.
+add_library(turbotoot_net STATIC
+  net/curl_client.cpp)
+target_link_libraries(turbotoot_net
+  PUBLIC turbotoot_core
+  PRIVATE turbotoot_warnings CURL::libcurl fmt::fmt)
 
 # An offline Mastodon server built from the sample data, used by the demo and
 # by the tests.
@@ -48,5 +57,5 @@ add_executable(turbotoot
   ui/timeline_view.cpp)
 target_compile_definitions(turbotoot PRIVATE TURBOTOOT_VERSION="${PROJECT_VERSION}")
 target_link_libraries(turbotoot PRIVATE
-  turbotoot_core turbotoot_mock turbotoot_warnings tvision::tvision fmt::fmt)
+  turbotoot_core turbotoot_mock turbotoot_net turbotoot_warnings tvision::tvision fmt::fmt)
 install(TARGETS turbotoot)

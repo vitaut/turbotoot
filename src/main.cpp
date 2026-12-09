@@ -3,13 +3,19 @@
 #include <charconv>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <variant>
 
+#include "core/api_backend.hpp"
+#include "core/compose.hpp"
 #include "core/error.hpp"
+#include "core/strings.hpp"
 #include "mock/mock_backend.hpp"
+#include "net/curl_client.hpp"
 #include "ui/app.hpp"
 #include "ui/art.hpp"
 #include "ui/theme.hpp"
@@ -20,21 +26,33 @@ using namespace turbotoot;
 
 constexpr std::string_view usage = R"(Usage: turbotoot [options]
 
-A Mastodon client for the terminal in the style of Turbo Pascal.
-This prototype runs against a built-in offline demo instance.
+A Mastodon client for the terminal in the style of Turbo Pascal. Without
+--instance it runs against a built-in offline demo instance.
 
 Options:
-  --timeline=NAME   start with home, local, federated, notifications or bookmarks
-  --text-only       show avatars and custom emojis as text instead of pictures
-  --ansi-colors     use the terminal's 16 colors instead of exact VGA colors
-  --latency=MS      simulated network latency of the demo instance (default 250)
-  --no-mouse        ignore the mouse
-  -h, --help        show this help and exit
-  -v, --version     show the version and exit
+  --instance=ADDRESS  connect to a Mastodon instance such as mastodon.social
+  --timeline=NAME     start with home, local, federated, notifications,
+                      bookmarks or favourites
+  --text-only         show avatars and custom emojis as text, not pictures
+  --ansi-colors       use the terminal's 16 colors instead of exact VGA colors
+  --latency=MS        simulated latency of the demo instance (default 250)
+  --no-mouse          ignore the mouse
+  -h, --help          show this help and exit
+  -v, --version       show the version and exit
+
+Environment:
+  TURBOTOOT_ACCESS_TOKEN  access token of your account on the --instance
+                          server, from Preferences > Development there.
+                          Without it only public timelines can be read.
 )";
+
+constexpr std::string_view tokenVariable = "TURBOTOOT_ACCESS_TOKEN";
 
 struct CommandLine {
   ui::Options options;
+  bool startSourceGiven = false;
+  std::string instance;  // The normalized address, empty for the demo.
+  bool plainHttp = false;
   bool textOnly = false;
   bool ansiColors = false;
   int latencyMs = 250;
@@ -74,6 +92,15 @@ std::variant<CommandLine, int> parse(int argc, char** argv) {
       result.ansiColors = true;
     } else if (arg == "--no-mouse") {
       result.options.mouse = false;
+    } else if (const auto address = value("--instance")) {
+      const auto instance = compose::normalizeInstance(*address);
+      if (!instance) {
+        fmt::print(stderr, "turbotoot: '{}' is not an instance address\n", *address);
+        return 2;
+      }
+      result.instance = *instance;
+      // Plain HTTP only on request, for servers under development.
+      result.plainHttp = strings::toLower(strings::trim(*address)).starts_with("http://");
     } else if (const auto name = value("--timeline")) {
       const auto source = parseSource(*name);
       if (!source) {
@@ -81,6 +108,7 @@ std::variant<CommandLine, int> parse(int argc, char** argv) {
         return 2;
       }
       result.options.startSource = *source;
+      result.startSourceGiven = true;
     } else if (const auto ms = value("--latency")) {
       const auto [end, error] = std::from_chars(ms->data(), ms->data() + ms->size(), result.latencyMs);
       if (error != std::errc() || end != ms->data() + ms->size() || result.latencyMs < 0) {
@@ -95,26 +123,46 @@ std::variant<CommandLine, int> parse(int argc, char** argv) {
   return result;
 }
 
+std::shared_ptr<Backend> connectTo(const std::string& baseUrl, std::string token) {
+  net::CurlOptions options;
+  options.userAgent = fmt::format("turbotoot/{}", TURBOTOOT_VERSION);
+  return std::make_shared<ApiBackend>(std::make_shared<net::CurlClient>(std::move(options)),
+                                      baseUrl, std::move(token));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   const auto parsed = parse(argc, argv);
   if (const int* exitCode = std::get_if<int>(&parsed)) return *exitCode;
-  const CommandLine& commandLine = std::get<CommandLine>(parsed);
+  CommandLine commandLine = std::get<CommandLine>(parsed);
+
+  const char* tokenValue = std::getenv(std::string(tokenVariable).c_str());
+  const std::string token(strings::trim(tokenValue ? tokenValue : ""));
+  // The token belongs to the --instance server and is never sent elsewhere.
+  commandLine.options.connect = [instance = commandLine.instance, token](const std::string& address) {
+    return connectTo("https://" + address, address == instance ? token : std::string());
+  };
 
   std::shared_ptr<Backend> backend;
   try {
-    const std::chrono::milliseconds latency(commandLine.latencyMs);
-    backend = std::make_shared<MockBackend>(MockOptions{latency, latency / 2});
+    if (commandLine.instance.empty()) {
+      const std::chrono::milliseconds latency(commandLine.latencyMs);
+      backend = std::make_shared<MockBackend>(MockOptions{latency, latency / 2});
+    } else {
+      backend = connectTo((commandLine.plainHttp ? "http://" : "https://") + commandLine.instance, token);
+    }
   } catch (const ApiError& e) {
-    fmt::print(stderr, "turbotoot: cannot load the demo instance: {}\n", e.what());
+    fmt::print(stderr, "turbotoot: {}\n", describe(e.error()));
     return 1;
   }
+  if (!backend->signedIn() && !commandLine.startSourceGiven)
+    commandLine.options.startSource = ui::Source::Local;
 
   ui::setShowImages(!commandLine.textOnly);
   ui::setColorMode(commandLine.ansiColors ? ui::ColorMode::Terminal : ui::ColorMode::Vga);
 
-  auto* app = new ui::Application(std::move(backend), commandLine.options);
+  auto* app = new ui::Application(std::move(backend), std::move(commandLine.options));
   app->run();
   TObject::destroy(app);
   return 0;

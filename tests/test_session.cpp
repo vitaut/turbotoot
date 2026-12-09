@@ -2,6 +2,7 @@
 
 #include <doctest.h>
 
+#include <atomic>
 #include <chrono>
 #include <thread>
 
@@ -37,30 +38,57 @@ NewStatus draft(std::string text) {
   return status;
 }
 
-// Serves the sample data but rejects every favourite.
-class GrumpyBackend : public Backend {
+// Serves the sample data; subclasses change parts of it.
+class ForwardingBackend : public Backend {
  public:
+  bool signedIn() const override { return mock.signedIn(); }
+  void shutDown() override { shutDowns++; }
   mastodon::Instance instance() override { return mock.instance(); }
   mastodon::Account verifyCredentials() override { return mock.verifyCredentials(); }
-  std::vector<Status> timeline(TimelineKind kind, const PageRequest& page) override {
+  Page<Status> timeline(TimelineKind kind, const PageRequest& page) override {
     return mock.timeline(kind, page);
   }
-  std::vector<mastodon::Notification> notifications(const PageRequest& page) override {
+  Page<mastodon::Notification> notifications(const PageRequest& page) override {
     return mock.notifications(page);
   }
   std::vector<mastodon::CustomEmoji> customEmojis() override { return mock.customEmojis(); }
   SearchResults search(const std::string& query) override { return mock.search(query); }
   Status post(const NewStatus& status) override { return mock.post(status); }
   Status setReblogged(const std::string& id, bool on) override { return mock.setReblogged(id, on); }
-  Status setFavourited(const std::string&, bool) override {
-    throw ApiError(Error{ErrorKind::RateLimited, "slow down", 429, 30s});
-  }
+  Status setFavourited(const std::string& id, bool on) override { return mock.setFavourited(id, on); }
   Status setBookmarked(const std::string& id, bool on) override { return mock.setBookmarked(id, on); }
   std::vector<std::uint8_t> fetchMedia(const std::string& url) override {
     return mock.fetchMedia(url);
   }
 
   MockBackend mock;
+  std::atomic<int> shutDowns = 0;
+};
+
+// Rejects every favourite.
+class GrumpyBackend : public ForwardingBackend {
+ public:
+  Status setFavourited(const std::string&, bool) override {
+    throw ApiError(Error{ErrorKind::RateLimited, "slow down", 429, 30s});
+  }
+};
+
+// Has no account.
+class SignedOutBackend : public ForwardingBackend {
+ public:
+  bool signedIn() const override { return false; }
+  mastodon::Account verifyCredentials() override {
+    throw ApiError(ErrorKind::Unauthorized, "signed out");
+  }
+};
+
+// Takes a while to answer timeline requests.
+class SlowBackend : public ForwardingBackend {
+ public:
+  Page<Status> timeline(TimelineKind kind, const PageRequest& page) override {
+    std::this_thread::sleep_for(50ms);
+    return mock.timeline(kind, page);
+  }
 };
 
 struct Fixture {
@@ -239,4 +267,49 @@ TEST_CASE("images are downloaded once and cached") {
   CHECK(f.session.image(missing) == nullptr);
   CHECK(f.session.imageFailed(missing));
   CHECK(f.listener.errors.empty());
+}
+
+TEST_CASE("signed-out sessions do not ask for the account") {
+  Fixture f(std::make_shared<SignedOutBackend>());
+  CHECK_FALSE(f.session.signedIn());
+  f.session.start();
+  f.settle();
+  CHECK(f.session.instance().domain == "turbotoot.example");
+  CHECK(f.session.account().id.empty());
+  CHECK(f.listener.accountChanges == 1);
+  CHECK(f.listener.errors.empty());
+}
+
+TEST_CASE("connect forgets the old server and ignores its late answers") {
+  auto old = std::make_shared<SlowBackend>();
+  Fixture f(old);
+  f.session.start();
+  f.session.refresh(TimelineKind::Home);
+  f.settle();
+  f.session.refresh(TimelineKind::Local);
+  std::optional<Result<Status>> outcome;
+  f.session.post(draft("sent just before switching"), [&](const Result<Status>& r) { outcome = r; });
+
+  auto replacement = std::make_shared<SignedOutBackend>();
+  f.session.connect(replacement);
+  CHECK(old->shutDowns == 1);
+  CHECK_FALSE(f.session.signedIn());
+  CHECK(f.session.account().id.empty());
+  CHECK(f.session.instance().domain.empty());
+  CHECK(f.session.timeline(TimelineKind::Home).items.empty());
+  CHECK_FALSE(f.session.timeline(TimelineKind::Home).loaded);
+  CHECK_FALSE(f.session.timeline(TimelineKind::Local).loading);
+
+  f.settle();
+  // The post still reports back, but neither it nor the old Local timeline
+  // ends up in the new session.
+  REQUIRE(outcome);
+  CHECK(outcome->ok());
+  CHECK(f.listener.posted.empty());
+  CHECK_FALSE(f.session.timeline(TimelineKind::Local).loaded);
+  CHECK(f.session.instance().domain == "turbotoot.example");
+  CHECK(f.session.emojis().size() > 30);
+
+  f.session.shutDown();
+  CHECK(replacement->shutDowns == 1);
 }

@@ -213,11 +213,27 @@ std::vector<CustomEmoji> parseCustomEmojis(std::string_view json) {
   return parseArray(json, emojiFrom);
 }
 
+SearchResults parseSearchResults(std::string_view json) {
+  const nlohmann::json j = parseObject(json);
+  SearchResults results;
+  results.accounts = list(j, "accounts", accountFrom);
+  results.statuses = list(j, "statuses", [](const nlohmann::json& s) { return statusFrom(s); });
+  results.hashtags = list(j, "hashtags", tagFrom);
+  return results;
+}
+
 Instance parseInstance(std::string_view json) {
   const nlohmann::json j = parseObject(json);
   Instance instance;
   instance.domain = text(j, "domain");
   if (instance.domain.empty()) instance.domain = text(j, "uri");
+  // Some servers put a URL rather than a domain into the legacy "uri".
+  for (std::string_view scheme : {"https://", "http://"}) {
+    if (std::string_view(instance.domain).starts_with(scheme)) {
+      instance.domain.erase(0, scheme.size());
+      instance.domain = instance.domain.substr(0, instance.domain.find('/'));
+    }
+  }
   instance.title = text(j, "title");
   instance.version = text(j, "version");
   instance.description = text(j, "description");

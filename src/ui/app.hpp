@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -21,6 +22,9 @@ class TimelineWindow;
 struct Options {
   Source startSource = Source::Home;
   bool mouse = true;
+  // Creates the backend for the instance at an address picked with
+  // File > Connect, or throws ApiError. Without it the menu item is disabled.
+  std::function<std::shared_ptr<Backend>(const std::string& address)> connect;
 };
 
 class Application : public TApplication, private SessionListener {

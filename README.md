@@ -9,9 +9,10 @@ a gray menu bar and a function-key status line. It is written in C++20 on top of
 
 ![turbotoot showing the federated timeline](docs/screenshot.png)
 
-> **Status:** early prototype. The whole interface works, but it runs against a
-> built-in offline demo instance with sample data. Signing in to real servers is
-> the next step, see the [roadmap](#roadmap).
+> **Status:** early. turbotoot reads public timelines from any Mastodon
+> instance, and does everything else with an access token you create on your
+> instance. Signing in from inside turbotoot is the next step, see the
+> [roadmap](#roadmap). Without an instance it runs an offline demo.
 
 ## Features
 
@@ -38,15 +39,17 @@ a gray menu bar and a function-key status line. It is written in C++20 on top of
 
 ## Building
 
-You need CMake 3.25 or newer, a C++20 compiler and, on Linux, the ncurses
-development files. Everything else is downloaded when CMake configures the
-project, pinned to an exact version and checked against its SHA-256 hash.
+You need CMake 3.25 or newer, a C++20 compiler, libcurl 7.68 or newer and, on
+Linux, the ncurses development files. libcurl comes from the system so that TLS
+and certificates stay up to date with it. Everything else is downloaded when
+CMake configures the project, pinned to an exact version and checked against
+its SHA-256 hash.
 
-| Platform        | Prerequisites                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------------- |
-| Debian, Ubuntu  | `sudo apt install build-essential cmake libncurses-dev` (add `libgpm-dev` for the console mouse) |
-| Fedora          | `sudo dnf install gcc-c++ cmake ncurses-devel`                                                    |
-| macOS           | Xcode Command Line Tools and `brew install cmake`                                                 |
+| Platform        | Prerequisites                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Debian, Ubuntu  | `sudo apt install build-essential cmake libncurses-dev libcurl4-openssl-dev` (add `libgpm-dev` for the console mouse) |
+| Fedora          | `sudo dnf install gcc-c++ cmake ncurses-devel libcurl-devel`                                                           |
+| macOS           | Xcode Command Line Tools, which include libcurl, and `brew install cmake`                                             |
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -67,10 +70,15 @@ To build offline, point CMake at local copies of the pinned dependencies with
 ## Running
 
 ```text
-turbotoot [--timeline=home|local|federated|notifications|bookmarks|favourites]
+turbotoot [--instance=ADDRESS]
+          [--timeline=home|local|federated|notifications|bookmarks|favourites]
           [--text-only] [--ansi-colors] [--latency=MS] [--no-mouse]
 ```
 
+- `--instance=mastodon.social` connects to a server. On its own that gives the
+  local and federated timelines and search, if the server allows them without
+  an account; many large ones don't. File > Connect switches servers while
+  turbotoot runs.
 - `--text-only` replaces pictures with shortcodes and initials, for terminals
   that don't draw half blocks well. You can also switch in Edit > Preferences or
   with Alt+M in the emoji picker.
@@ -78,6 +86,24 @@ turbotoot [--timeline=home|local|federated|notifications|bookmarks|favourites]
   for terminals without 24-bit color whose theme is already VGA-like.
 - `--latency` sets the simulated round trip of the demo instance (250 ms by
   default), so you can watch toots load.
+
+### Using your account
+
+Until turbotoot can sign in by itself, give it an access token:
+
+1. On your instance, open Preferences > Development and create a new
+   application. Name it turbotoot and give it the scopes `read`,
+   `write:statuses`, `write:favourites` and `write:bookmarks`.
+2. Open the application and copy "Your access token".
+3. Start turbotoot with the token in the environment:
+
+   ```sh
+   TURBOTOOT_ACCESS_TOKEN=... ./build/src/turbotoot --instance=mastodon.social
+   ```
+
+The token is only sent to the `--instance` server, never to other instances
+you connect to or to the hosts that serve images. Treat it like a password: it
+gives full access to the scopes you chose.
 
 turbotoot looks best in a terminal with 24-bit color (Turbo Vision uses it when
 `COLORTERM` is `truecolor` or `24bit`) and a DOS-style font such as PxPlus IBM
@@ -106,9 +132,11 @@ VGA 9x16 from the [Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool
 ## How it works
 
 ```text
-src/core/  Mastodon entities and JSON parsing, Unicode tables, wrapping, HTML
-           conversion, image decoding and half-block rendering, emoji search,
-           the background worker pool and the session state. No UI code.
+src/core/  Mastodon entities and JSON parsing, the REST API client, Unicode
+           tables, wrapping, HTML conversion, image decoding and half-block
+           rendering, emoji search, the background worker pool and the
+           session state. No UI or network code.
+src/net/   HTTP over libcurl.
 src/mock/  The offline demo instance: Mastodon API responses and pixel art
            compiled into the binary.
 src/ui/    Turbo Vision windows, views and dialogs.
@@ -119,16 +147,23 @@ tools/     Generators for the Unicode tables, sample data and pixel art, and
 
 - **The UI only talks to a `Session`**, which keeps timelines, notifications,
   emojis and images and talks to an abstract `Backend` of blocking Mastodon
-  calls. The demo uses `MockBackend`; the real client will implement the same
-  interface on top of libcurl.
+  calls. `ApiBackend` implements it with the Mastodon REST API over an abstract
+  HTTP client, `CurlClient` in the app and a scripted fake in the tests;
+  `MockBackend` serves the demo. Switching instances replaces the backend, and
+  answers still on their way from the old one are dropped.
 - **The UI thread never waits for the network.** Backend calls run on a small
   worker pool (`AsyncRunner`). When one finishes, Turbo Vision's event loop is
   woken with `TEventQueue::wakeUp()` and the result is applied in `idle()` on
   the UI thread. Image downloads only run when no API request is waiting.
+  Quitting aborts transfers in progress instead of waiting for slow servers.
+- **Pages follow the server.** Each page remembers the `max_id` from the
+  server's `Link` header, which for bookmarks and favourites is not a status
+  id.
 - **Failures are values.** Backends throw `ApiError`, which tells network
-  errors, HTTP errors, rate limits (with the retry delay), expired logins and
-  malformed responses apart. It reaches the UI as a failed `Result` and shows up
-  in the banner or the composer.
+  errors, HTTP errors, rate limits (with the delay from `Retry-After` or
+  `X-RateLimit-Reset`), missing or rejected tokens and malformed responses
+  apart, keeping the server's own explanation. It reaches the UI as a failed
+  `Result` and shows up in the banner, the timeline or the composer.
 - **Text** is UTF-8 throughout. Display widths and grapheme clusters come from
   tables generated from the Unicode 17 database, which pass Unicode's grapheme
   break conformance tests. Widths follow `wcwidth()` conventions like Turbo
@@ -143,13 +178,13 @@ tools/     Generators for the Unicode tables, sample data and pixel art, and
 ## Roadmap
 
 1. ~~UI prototype with sample data.~~
-2. Authentication: register an app and log in with OAuth on any instance, and
+2. ~~Real servers over libcurl: timelines, notifications, search, posting,
+   replies, boosts, favourites and bookmarks.~~
+3. Signing in: register the app and log in with OAuth on any instance, and
    keep tokens in the system keychain.
-3. Timelines from real servers over libcurl, paginated with `Link` headers.
-4. Posting, replying, boosting, favouriting and bookmarking against the API.
-5. Live notifications.
-6. Downloading and caching each instance's emoji images. The picker, search
-   and rendering already work.
+4. Live updates over the streaming API.
+5. A disk cache for avatars and emoji images, which are downloaded again in
+   every session for now.
 
 ## Dependencies
 
@@ -160,8 +195,7 @@ tools/     Generators for the Unicode tables, sample data and pixel art, and
 | [nlohmann/json](https://github.com/nlohmann/json) | 3.12.0                    | JSON parsing         |
 | [stb_image](https://github.com/nothings/stb)    | 2.34, commit `6b5799b`      | Image decoding       |
 | [doctest](https://github.com/doctest/doctest)   | 2.5.3                       | Unit tests           |
-
-libcurl joins the list with the networking step.
+| [libcurl](https://curl.se/libcurl/)             | 7.68 or newer, from the system | HTTP              |
 
 ## Regenerating files
 
