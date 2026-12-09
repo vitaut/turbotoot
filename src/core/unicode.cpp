@@ -1,4 +1,4 @@
-#include "core/unicode.hpp"
+#include "core/unicode.h"
 
 #include <algorithm>
 #include <cstdint>

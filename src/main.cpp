@@ -10,15 +10,15 @@
 #include <string_view>
 #include <variant>
 
-#include "core/api_backend.hpp"
-#include "core/compose.hpp"
-#include "core/error.hpp"
-#include "core/strings.hpp"
-#include "mock/mock_backend.hpp"
-#include "net/curl_client.hpp"
-#include "ui/app.hpp"
-#include "ui/art.hpp"
-#include "ui/theme.hpp"
+#include "core/api_backend.h"
+#include "core/compose.h"
+#include "core/error.h"
+#include "core/strings.h"
+#include "mock/mock_backend.h"
+#include "net/curl_client.h"
+#include "ui/app.h"
+#include "ui/art.h"
+#include "ui/theme.h"
 
 namespace {
 

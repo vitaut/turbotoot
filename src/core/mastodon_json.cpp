@@ -1,12 +1,12 @@
-#include "core/mastodon_json.hpp"
+#include "core/mastodon_json.h"
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <climits>
 
-#include "core/error.hpp"
-#include "core/unicode.hpp"
+#include "core/error.h"
+#include "core/unicode.h"
 
 namespace turbotoot::mastodon {
 namespace {

@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "core/vga.hpp"
+#include "core/vga.h"
 
 namespace turbotoot::image {
 

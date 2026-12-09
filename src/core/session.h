@@ -9,10 +9,10 @@
 #include <string_view>
 #include <vector>
 
-#include "core/async_runner.hpp"
-#include "core/backend.hpp"
-#include "core/emoji_catalog.hpp"
-#include "core/image.hpp"
+#include "core/async_runner.h"
+#include "core/backend.h"
+#include "core/emoji_catalog.h"
+#include "core/image.h"
 
 namespace turbotoot {
 

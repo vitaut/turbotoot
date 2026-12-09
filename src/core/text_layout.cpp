@@ -1,8 +1,8 @@
-#include "core/text_layout.hpp"
+#include "core/text_layout.h"
 
 #include <algorithm>
 
-#include "core/unicode.hpp"
+#include "core/unicode.h"
 
 namespace turbotoot::text {
 namespace {

@@ -4,9 +4,9 @@
 #include <string>
 #include <string_view>
 
-#include "core/backend.hpp"
-#include "core/session.hpp"
-#include "ui/commands.hpp"
+#include "core/backend.h"
+#include "core/session.h"
+#include "ui/commands.h"
 
 namespace turbotoot::ui {
 

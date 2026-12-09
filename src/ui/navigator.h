@@ -2,10 +2,10 @@
 
 #include <functional>
 
-#include "core/session.hpp"
-#include "ui/source.hpp"
-#include "ui/theme.hpp"
-#include "ui/tv.hpp"
+#include "core/session.h"
+#include "ui/source.h"
+#include "ui/theme.h"
+#include "ui/tv.h"
 
 namespace turbotoot::ui {
 

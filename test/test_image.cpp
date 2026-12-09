@@ -1,4 +1,4 @@
-#include "core/image.hpp"
+#include "core/image.h"
 
 #include <doctest.h>
 

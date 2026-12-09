@@ -1,4 +1,4 @@
-#include "core/model.hpp"
+#include "core/model.h"
 
 namespace turbotoot::mastodon {
 

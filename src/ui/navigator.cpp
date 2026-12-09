@@ -1,11 +1,11 @@
-#include "ui/navigator.hpp"
+#include "ui/navigator.h"
 
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <cstring>
 
-#include "core/unicode.hpp"
+#include "core/unicode.h"
 
 namespace turbotoot::ui {
 

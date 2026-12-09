@@ -1,13 +1,13 @@
-#include "ui/emoji_dialog.hpp"
+#include "ui/emoji_dialog.h"
 
 #include <fmt/format.h>
 
 #include <algorithm>
 
-#include "core/text_layout.hpp"
-#include "core/unicode.hpp"
-#include "ui/commands.hpp"
-#include "ui/theme.hpp"
+#include "core/text_layout.h"
+#include "core/unicode.h"
+#include "ui/commands.h"
+#include "ui/theme.h"
 
 namespace turbotoot::ui {
 namespace {

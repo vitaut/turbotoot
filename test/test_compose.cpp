@@ -1,4 +1,4 @@
-#include "core/compose.hpp"
+#include "core/compose.h"
 
 #include <doctest.h>
 

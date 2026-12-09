@@ -1,4 +1,4 @@
-#include "core/api_backend.hpp"
+#include "core/api_backend.h"
 
 #include <doctest.h>
 #include <fmt/format.h>
@@ -6,9 +6,9 @@
 #include <deque>
 #include <functional>
 
-#include "core/error.hpp"
-#include "core/strings.hpp"
-#include "mock/resources.hpp"
+#include "core/error.h"
+#include "core/strings.h"
+#include "mock/resources.h"
 
 using namespace turbotoot;
 using namespace std::chrono_literals;

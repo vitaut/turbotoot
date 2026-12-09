@@ -3,7 +3,7 @@
 #include <string_view>
 #include <vector>
 
-#include "core/model.hpp"
+#include "core/model.h"
 
 // Parsers for Mastodon API responses. Missing or null fields keep their
 // defaults so that responses from older servers and other fediverse software

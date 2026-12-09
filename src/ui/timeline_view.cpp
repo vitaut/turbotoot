@@ -1,4 +1,4 @@
-#include "ui/timeline_view.hpp"
+#include "ui/timeline_view.h"
 
 #include <fmt/format.h>
 
@@ -6,12 +6,12 @@
 #include <cmath>
 #include <unordered_set>
 
-#include "core/html.hpp"
-#include "core/strings.hpp"
-#include "core/text_layout.hpp"
-#include "core/time_format.hpp"
-#include "core/unicode.hpp"
-#include "ui/commands.hpp"
+#include "core/html.h"
+#include "core/strings.h"
+#include "core/text_layout.h"
+#include "core/time_format.h"
+#include "core/unicode.h"
+#include "ui/commands.h"
 
 namespace turbotoot::ui {
 namespace {

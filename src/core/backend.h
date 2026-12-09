@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "core/model.hpp"
+#include "core/model.h"
 
 namespace turbotoot {
 

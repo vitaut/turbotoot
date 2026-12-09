@@ -1,10 +1,10 @@
-#include "core/http.hpp"
+#include "core/http.h"
 
 #include <algorithm>
 #include <charconv>
 
-#include "core/strings.hpp"
-#include "core/time_format.hpp"
+#include "core/strings.h"
+#include "core/time_format.h"
 
 namespace turbotoot::http {
 namespace {

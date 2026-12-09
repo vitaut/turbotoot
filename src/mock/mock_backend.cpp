@@ -1,4 +1,4 @@
-#include "mock/mock_backend.hpp"
+#include "mock/mock_backend.h"
 
 #include <fmt/format.h>
 
@@ -6,13 +6,13 @@
 #include <thread>
 #include <unordered_set>
 
-#include "core/compose.hpp"
-#include "core/error.hpp"
-#include "core/html.hpp"
-#include "core/mastodon_json.hpp"
-#include "core/strings.hpp"
-#include "core/time_format.hpp"
-#include "mock/resources.hpp"
+#include "core/compose.h"
+#include "core/error.h"
+#include "core/html.h"
+#include "core/mastodon_json.h"
+#include "core/strings.h"
+#include "core/time_format.h"
+#include "mock/resources.h"
 
 namespace turbotoot {
 namespace {

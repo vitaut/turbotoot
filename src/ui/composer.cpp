@@ -1,14 +1,14 @@
-#include "ui/composer.hpp"
+#include "ui/composer.h"
 
 #include <fmt/format.h>
 
 #include <algorithm>
 
-#include "core/compose.hpp"
-#include "core/strings.hpp"
-#include "core/text_layout.hpp"
-#include "core/unicode.hpp"
-#include "ui/commands.hpp"
+#include "core/compose.h"
+#include "core/strings.h"
+#include "core/text_layout.h"
+#include "core/unicode.h"
+#include "ui/commands.h"
 
 namespace turbotoot::ui {
 namespace {

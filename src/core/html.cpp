@@ -1,12 +1,12 @@
-#include "core/html.hpp"
+#include "core/html.h"
 
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <optional>
 
-#include "core/strings.hpp"
-#include "core/unicode.hpp"
+#include "core/strings.h"
+#include "core/unicode.h"
 
 namespace turbotoot::html {
 namespace {

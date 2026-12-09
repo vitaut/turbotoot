@@ -1,4 +1,4 @@
-#include "core/vga.hpp"
+#include "core/vga.h"
 
 namespace turbotoot::vga {
 

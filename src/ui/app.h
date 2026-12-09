@@ -5,12 +5,12 @@
 #include <string>
 #include <string_view>
 
-#include "core/async_runner.hpp"
-#include "core/backend.hpp"
-#include "core/session.hpp"
-#include "ui/art.hpp"
-#include "ui/source.hpp"
-#include "ui/tv.hpp"
+#include "core/async_runner.h"
+#include "core/backend.h"
+#include "core/session.h"
+#include "ui/art.h"
+#include "ui/source.h"
+#include "ui/tv.h"
 
 namespace turbotoot::ui {
 

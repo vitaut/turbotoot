@@ -5,9 +5,9 @@
 #include <string_view>
 #include <vector>
 
-#include "core/session.hpp"
-#include "ui/art.hpp"
-#include "ui/tv.hpp"
+#include "core/session.h"
+#include "ui/art.h"
+#include "ui/tv.h"
 
 namespace turbotoot::ui {
 

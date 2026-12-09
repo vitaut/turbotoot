@@ -1,10 +1,10 @@
-#include "core/compose.hpp"
+#include "core/compose.h"
 
 #include <algorithm>
 #include <vector>
 
-#include "core/strings.hpp"
-#include "core/unicode.hpp"
+#include "core/strings.h"
+#include "core/unicode.h"
 
 namespace turbotoot::compose {
 namespace {

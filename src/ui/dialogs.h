@@ -3,9 +3,9 @@
 #include <optional>
 #include <string>
 
-#include "core/model.hpp"
-#include "ui/theme.hpp"
-#include "ui/tv.hpp"
+#include "core/model.h"
+#include "ui/theme.h"
+#include "ui/tv.h"
 
 namespace turbotoot::ui {
 

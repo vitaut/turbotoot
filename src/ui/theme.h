@@ -3,8 +3,8 @@
 #include <array>
 #include <cstdint>
 
-#include "core/vga.hpp"
-#include "ui/tv.hpp"
+#include "core/vga.h"
+#include "ui/tv.h"
 
 // Colours are written as classic BIOS text attributes (background in the high
 // nibble, foreground in the low one) and turned into Turbo Vision attributes

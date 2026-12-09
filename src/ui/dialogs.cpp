@@ -1,4 +1,4 @@
-#include "ui/dialogs.hpp"
+#include "ui/dialogs.h"
 
 #include <fmt/format.h>
 
@@ -7,11 +7,11 @@
 #include <iterator>
 #include <vector>
 
-#include "core/compose.hpp"
-#include "core/strings.hpp"
-#include "core/text_layout.hpp"
-#include "ui/commands.hpp"
-#include "ui/composer.hpp"
+#include "core/compose.h"
+#include "core/strings.h"
+#include "core/text_layout.h"
+#include "ui/commands.h"
+#include "ui/composer.h"
 
 namespace turbotoot::ui {
 namespace {

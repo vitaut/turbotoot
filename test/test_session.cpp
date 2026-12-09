@@ -1,4 +1,4 @@
-#include "core/session.hpp"
+#include "core/session.h"
 
 #include <doctest.h>
 
@@ -6,7 +6,7 @@
 #include <chrono>
 #include <thread>
 
-#include "mock/mock_backend.hpp"
+#include "mock/mock_backend.h"
 
 using namespace turbotoot;
 using namespace std::chrono_literals;

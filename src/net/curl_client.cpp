@@ -1,4 +1,4 @@
-#include "net/curl_client.hpp"
+#include "net/curl_client.h"
 
 #include <curl/curl.h>
 #include <fmt/format.h>
@@ -6,8 +6,8 @@
 #include <memory>
 #include <string_view>
 
-#include "core/error.hpp"
-#include "core/strings.hpp"
+#include "core/error.h"
+#include "core/strings.h"
 
 namespace turbotoot::net {
 namespace {

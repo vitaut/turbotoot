@@ -1,12 +1,12 @@
-#include "ui/desktop.hpp"
+#include "ui/desktop.h"
 
 #include <fmt/format.h>
 
 #include <algorithm>
 
-#include "core/text_layout.hpp"
-#include "core/unicode.hpp"
-#include "ui/theme.hpp"
+#include "core/text_layout.h"
+#include "core/unicode.h"
+#include "ui/theme.h"
 
 namespace turbotoot::ui {
 

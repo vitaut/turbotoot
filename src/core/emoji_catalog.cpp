@@ -1,10 +1,10 @@
-#include "core/emoji_catalog.hpp"
+#include "core/emoji_catalog.h"
 
 #include <algorithm>
 #include <optional>
 #include <string>
 
-#include "core/strings.hpp"
+#include "core/strings.h"
 
 namespace turbotoot {
 namespace {

@@ -1,4 +1,4 @@
-#include "mock/resources.hpp"
+#include "mock/resources.h"
 
 #include <algorithm>
 #include <stdexcept>

@@ -1,19 +1,19 @@
-#include "ui/app.hpp"
+#include "ui/app.h"
 
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <cstdint>
 
-#include "core/strings.hpp"
-#include "ui/commands.hpp"
-#include "ui/composer.hpp"
-#include "ui/desktop.hpp"
-#include "ui/dialogs.hpp"
-#include "ui/emoji_dialog.hpp"
-#include "ui/navigator.hpp"
-#include "ui/theme.hpp"
-#include "ui/timeline_view.hpp"
+#include "core/strings.h"
+#include "ui/commands.h"
+#include "ui/composer.h"
+#include "ui/desktop.h"
+#include "ui/dialogs.h"
+#include "ui/emoji_dialog.h"
+#include "ui/navigator.h"
+#include "ui/theme.h"
+#include "ui/timeline_view.h"
 
 namespace turbotoot::ui {
 namespace {

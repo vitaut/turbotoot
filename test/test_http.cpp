@@ -1,8 +1,8 @@
-#include "core/http.hpp"
+#include "core/http.h"
 
 #include <doctest.h>
 
-#include "core/time_format.hpp"
+#include "core/time_format.h"
 
 using namespace turbotoot;
 using namespace std::chrono_literals;

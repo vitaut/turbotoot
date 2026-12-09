@@ -1,10 +1,10 @@
-#include "core/time_format.hpp"
+#include "core/time_format.h"
 
 #include <fmt/format.h>
 
 #include <ctime>
 
-#include "core/strings.hpp"
+#include "core/strings.h"
 
 namespace turbotoot::timefmt {
 

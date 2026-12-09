@@ -1,4 +1,4 @@
-#include "core/session.hpp"
+#include "core/session.h"
 
 #include <algorithm>
 #include <unordered_set>

@@ -1,4 +1,4 @@
-#include "core/emoji_catalog.hpp"
+#include "core/emoji_catalog.h"
 
 #include <doctest.h>
 

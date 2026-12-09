@@ -4,9 +4,9 @@
 #include <string>
 #include <tuple>
 
-#include "core/image.hpp"
-#include "core/session.hpp"
-#include "ui/tv.hpp"
+#include "core/image.h"
+#include "core/session.h"
+#include "ui/tv.h"
 
 namespace turbotoot::ui {
 

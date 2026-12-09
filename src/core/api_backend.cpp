@@ -1,4 +1,4 @@
-#include "core/api_backend.hpp"
+#include "core/api_backend.h"
 
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
@@ -6,11 +6,11 @@
 #include <chrono>
 #include <random>
 
-#include "core/error.hpp"
-#include "core/mastodon_json.hpp"
-#include "core/strings.hpp"
-#include "core/text_layout.hpp"
-#include "core/unicode.hpp"
+#include "core/error.h"
+#include "core/mastodon_json.h"
+#include "core/strings.h"
+#include "core/text_layout.h"
+#include "core/unicode.h"
 
 namespace turbotoot {
 namespace {

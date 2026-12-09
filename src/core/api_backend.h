@@ -4,8 +4,8 @@
 #include <string>
 #include <string_view>
 
-#include "core/backend.hpp"
-#include "core/http.hpp"
+#include "core/backend.h"
+#include "core/http.h"
 
 namespace turbotoot {
 

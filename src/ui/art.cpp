@@ -1,6 +1,6 @@
-#include "ui/art.hpp"
+#include "ui/art.h"
 
-#include "ui/theme.hpp"
+#include "ui/theme.h"
 
 namespace turbotoot::ui {
 namespace {

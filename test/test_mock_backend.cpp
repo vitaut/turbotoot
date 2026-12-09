@@ -1,13 +1,13 @@
-#include "mock/mock_backend.hpp"
+#include "mock/mock_backend.h"
 
 #include <doctest.h>
 
 #include <algorithm>
 
-#include "core/error.hpp"
-#include "core/html.hpp"
-#include "core/image.hpp"
-#include "mock/resources.hpp"
+#include "core/error.h"
+#include "core/html.h"
+#include "core/image.h"
+#include "mock/resources.h"
 
 using namespace turbotoot;
 using mastodon::Status;

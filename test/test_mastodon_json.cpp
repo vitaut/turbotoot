@@ -1,8 +1,8 @@
-#include "core/mastodon_json.hpp"
+#include "core/mastodon_json.h"
 
 #include <doctest.h>
 
-#include "core/error.hpp"
+#include "core/error.h"
 
 using namespace turbotoot;
 using namespace turbotoot::mastodon;
