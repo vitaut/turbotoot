@@ -2,6 +2,10 @@
 
 **The fediverse in glorious 16 colors.**
 
+> **AI-generated:** the code in this repository, along with its tests and
+> documentation, was written by an AI coding assistant, with a human directing
+> the work.
+
 turbotoot is a terminal Mastodon client with the look and feel of the Borland
 Turbo Pascal IDE: a cobalt-blue desktop, overlapping windows with drop shadows,
 a gray menu bar and a function-key status line. It is written in C++20 on top of
