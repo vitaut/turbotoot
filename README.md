@@ -6,14 +6,11 @@
 > documentation, was written by an AI coding assistant, with a human directing
 > the work.
 
-```text
-                    WELCOME TO TURBOTOOT VERSION 0.1
-                    --------------------------------
+<h3 align="center">WELCOME TO TURBOTOOT VERSION 0.1</h3>
 
- This README file contains important, last-minute information about
- turbotoot, the Integrated Toot Environment for Mastodon. Please read
- it in its entirety before posting your first toot.
-```
+This README file contains important, last-minute information about turbotoot,
+the Integrated Toot Environment for Mastodon. Please read it in its entirety
+before posting your first toot.
 
 ![turbotoot showing the federated timeline](doc/screenshot.png)
 
