@@ -1,0 +1,43 @@
+#pragma once
+
+// Turbo Vision headers only declare the classes requested with Uses_ macros,
+// so all UI code includes them through here to see the same set.
+#define Uses_MsgBox
+#define Uses_TApplication
+#define Uses_TBackground
+#define Uses_TButton
+#define Uses_TCheckBoxes
+#define Uses_TColorAttr
+#define Uses_TDeskTop
+#define Uses_TDialog
+#define Uses_TDrawBuffer
+#define Uses_TEditor
+#define Uses_TEvent
+#define Uses_TEventQueue
+#define Uses_TFrame
+#define Uses_TGroup
+#define Uses_THistory
+#define Uses_TInputLine
+#define Uses_TKeys
+#define Uses_TLabel
+#define Uses_TListViewer
+#define Uses_TMemo
+#define Uses_TMenu
+#define Uses_TMenuBar
+#define Uses_TMenuItem
+#define Uses_TPalette
+#define Uses_TProgram
+#define Uses_TRadioButtons
+#define Uses_TRect
+#define Uses_TSItem
+#define Uses_TScreen
+#define Uses_TScrollBar
+#define Uses_TScroller
+#define Uses_TStaticText
+#define Uses_TStatusDef
+#define Uses_TStatusItem
+#define Uses_TStatusLine
+#define Uses_TSubMenu
+#define Uses_TView
+#define Uses_TWindow
+#include <tvision/tv.h>

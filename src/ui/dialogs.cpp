@@ -1,0 +1,254 @@
+#include "ui/dialogs.hpp"
+
+#include <fmt/format.h>
+
+#include <algorithm>
+#include <cstring>
+#include <iterator>
+#include <vector>
+
+#include "core/compose.hpp"
+#include "core/strings.hpp"
+#include "core/text_layout.hpp"
+#include "ui/commands.hpp"
+#include "ui/composer.hpp"
+
+namespace turbotoot::ui {
+namespace {
+
+enum HistoryId : uchar { instanceHistory = 1, searchHistory = 2 };
+
+TDialog* makeDialog(int width, int height, TStringView title) {
+  auto* dialog = new TDialog(TRect(0, 0, width, height), title);
+  dialog->options |= ofCentered;
+  dialog->helpCtx = hcDialog;
+  return dialog;
+}
+
+void addOkCancel(TDialog* dialog, TStringView okTitle = "O~K~") {
+  const int w = dialog->size.x, h = dialog->size.y;
+  dialog->insert(new TButton(TRect(w - 26, h - 3, w - 14, h - 1), okTitle, cmOK, bfDefault));
+  dialog->insert(new TButton(TRect(w - 13, h - 3, w - 2, h - 1), "Cancel", cmCancel, bfNormal));
+}
+
+ushort run(TDialog* dialog) { return TProgram::deskTop->execView(dialog); }
+
+void setInputText(TInputLine* input, std::string_view text) {
+  std::vector<char> buffer(input->dataSize(), '\0');
+  std::copy_n(text.data(), std::min(text.size(), buffer.size() - 1), buffer.data());
+  input->setData(buffer.data());
+}
+
+// Shows an input line dialog until the user cancels or `accept` returns a value.
+template <typename Accept>
+auto askText(TStringView title, TStringView label, const std::string& initial, TStringView hint,
+             uchar history, TStringView okTitle, Accept accept) -> decltype(accept(std::string())) {
+  TDialog* dialog = makeDialog(56, hint.empty() ? 9 : 11, title);
+  auto* input = new TInputLine(TRect(3, 3, history ? 50 : 53, 4), 256);
+  dialog->insert(input);
+  if (history) dialog->insert(new THistory(TRect(50, 3, 53, 4), input, history));
+  dialog->insert(new TLabel(TRect(2, 2, 40, 3), label, input));
+  if (!hint.empty()) dialog->insert(new TStaticText(TRect(3, 5, 53, 7), hint));
+  addOkCancel(dialog, okTitle);
+  setInputText(input, initial);
+  input->select();
+  decltype(accept(std::string())) result;
+  while (run(dialog) == cmOK) {
+    message(dialog, evBroadcast, cmRecordHistory, nullptr);
+    if ((result = accept(std::string(input->data)))) break;
+  }
+  TObject::destroy(dialog);
+  return result;
+}
+
+// A line of the keyboard reference: keys and what they do, or just text.
+struct HelpEntry {
+  const char* keys;
+  const char* text;
+};
+
+constexpr HelpEntry helpEntries[] = {
+    {nullptr, ""},
+    {nullptr, " ~turbotoot~ \u2500\u2500 keyboard reference"},
+    {nullptr, ""},
+    {nullptr, " ~Everywhere~"},
+    {"~F1~", "This help"},
+    {"~F2~", "Post the toot in the composer"},
+    {"~F3~", "Search toots, people and #hashtags"},
+    {"~F4~", "Boost or unboost the selected toot"},
+    {"~F5~", "Refresh the timeline"},
+    {"~F6~ / ~Shift+F6~", "Next / previous window"},
+    {"~Alt+1~ .. ~Alt+3~", "Navigator, timeline, composer"},
+    {"~F10~", "Menu bar (or ~Alt~ + the red letter)"},
+    {"~Ctrl+F5~", "Move or resize the window"},
+    {"~Alt+F3~", "Close the window"},
+    {"~Alt+X~", "Exit"},
+    {nullptr, ""},
+    {nullptr, " ~Timeline~"},
+    {"~Up~ / ~Down~", "Select a toot"},
+    {"~PgUp~ / ~PgDn~", "Scroll; older toots load at the end"},
+    {"~Space~ / ~Enter~", "Show or hide a content warning"},
+    {"~Ctrl+R~", "Reply to the selected toot"},
+    {"~Ctrl+F~", "Favourite"},
+    {"~Ctrl+B~", "Bookmark"},
+    {nullptr, ""},
+    {nullptr, " ~Composer~"},
+    {"~Ctrl+N~", "New toot"},
+    {"~Ctrl+E~", "Insert a custom emoji"},
+    {"~Shift+Del~", "Cut"},
+    {"~Ctrl+Ins~", "Copy"},
+    {"~Shift+Ins~", "Paste"},
+    {"~Ctrl+U~", "Undo"},
+    {nullptr, ""},
+    {nullptr, " ~Emoji picker~"},
+    {"Typing", "Search by shortcode or category"},
+    {"Arrows", "Pick an emoji"},
+    {"~Enter~", "Insert it into the composer"},
+    {"~Alt+M~", "Switch between pictures and shortcodes"},
+    {nullptr, ""},
+    {nullptr, " The mouse works too: click, double-click, drag and scroll."},
+};
+
+class HelpText : public TScroller {
+ public:
+  HelpText(const TRect& bounds, TScrollBar* vertical) : TScroller(bounds, nullptr, vertical) {
+    growMode = gfGrowHiX | gfGrowHiY;
+    constexpr int keyColumn = 3, textColumn = 24;
+    int width = 0;
+    for (const HelpEntry& entry : helpEntries) {
+      std::string line = entry.text;
+      if (entry.keys) {
+        const int padding = std::max(textColumn - keyColumn - cstrlen(entry.keys), 1);
+        line = std::string(keyColumn, ' ') + entry.keys + std::string(std::size_t(padding), ' ') + line;
+      }
+      width = std::max(width, cstrlen(line));
+      lines_.push_back(std::move(line));
+    }
+    setLimit(width, int(lines_.size()));
+  }
+
+  void draw() override {
+    const TAttrPair color = getColor(0x0201);
+    TDrawBuffer b;
+    for (int y = 0; y < size.y; ++y) {
+      b.moveChar(0, ' ', color[0], ushort(size.x));
+      const std::size_t line = std::size_t(delta.y + y);
+      if (line < lines_.size()) b.moveCStr(0, lines_[line], color, ushort(size.x), ushort(delta.x));
+      writeLine(0, short(y), short(size.x), 1, b);
+    }
+  }
+
+ private:
+  std::vector<std::string> lines_;
+};
+
+}  // namespace
+
+void showAbout() {
+  TDialog* dialog = makeDialog(46, 15, "About");
+  dialog->insert(new TStaticText(
+      TRect(3, 2, 43, 11),
+      fmt::format("\003turbotoot\n\003Version {}\n\n\003The fediverse in glorious 16 colors.\n\n"
+                  "\003A Mastodon client for the terminal,\n\003built with Turbo Vision.\n\n"
+                  "\003MIT License",
+                  TURBOTOOT_VERSION)));
+  dialog->insert(new TButton(TRect(18, 12, 28, 14), "O~K~", cmOK, bfDefault));
+  run(dialog);
+  TObject::destroy(dialog);
+}
+
+void showInstanceInfo(const mastodon::Instance& instance) {
+  TDialog* dialog = makeDialog(56, 16, "Instance Information");
+  std::string description = instance.description.empty() ? "(no description)" : instance.description;
+  std::string lines;
+  for (const std::string& line : text::wrapToStrings(description, 48)) lines += line + "\n";
+  dialog->insert(new TStaticText(
+      TRect(3, 2, 53, 12),
+      fmt::format("Name:      {}\nAddress:   {}\nSoftware:  Mastodon {}\nLimit:     {} characters "
+                  "per toot\n\n{}",
+                  instance.title, instance.domain, instance.version, instance.maxCharacters, lines)));
+  dialog->insert(new TButton(TRect(23, 13, 33, 15), "O~K~", cmOK, bfDefault));
+  run(dialog);
+  TObject::destroy(dialog);
+}
+
+std::optional<std::string> askInstance() {
+  return askText("Connect to Instance", "~I~nstance address", "", "\003For example mastodon.social\n"
+                 "\003or @you@fosstodon.org",
+                 instanceHistory, "~C~onnect", [](const std::string& text) -> std::optional<std::string> {
+                   if (auto domain = compose::normalizeInstance(text)) return domain;
+                   messageBox(fmt::format("\003\"{}\" does not look like an instance address.",
+                                          text::truncate(text, 30)),
+                              mfError | mfOKButton);
+                   return std::nullopt;
+                 });
+}
+
+std::optional<std::string> askSearch(const std::string& previous) {
+  return askText("Search", "~T~ext to find", previous,
+                 "\003Searches toots and accounts. Start with\n\003# for hashtags or @ for people.",
+                 searchHistory, "~S~earch", [](const std::string& text) -> std::optional<std::string> {
+                   if (strings::trim(text).empty()) return std::nullopt;
+                   return std::string(strings::trim(text));
+                 });
+}
+
+std::optional<std::string> askContentWarning(const std::string& current) {
+  return askText("Content Warning", "~W~arning text (empty for none)", current, "", 0, "O~K~",
+                 [](const std::string& text) -> std::optional<std::string> {
+                   return std::string(strings::trim(text));
+                 });
+}
+
+std::optional<mastodon::Visibility> askVisibility(mastodon::Visibility current) {
+  using mastodon::Visibility;
+  constexpr Visibility choices[] = {Visibility::Public, Visibility::Unlisted, Visibility::Private,
+                                    Visibility::Direct};
+  TDialog* dialog = makeDialog(44, 11, "Visibility");
+  auto* buttons = new TRadioButtons(
+      TRect(3, 3, 41, 7),
+      new TSItem("~P~ublic", new TSItem("~U~nlisted, quiet public",
+                                        new TSItem("~F~ollowers only",
+                                                   new TSItem("~M~entioned people only", nullptr)))));
+  dialog->insert(buttons);
+  dialog->insert(new TLabel(TRect(2, 2, 30, 3), "~W~ho can see the toot", buttons));
+  addOkCancel(dialog);
+  ushort value = ushort(std::find(std::begin(choices), std::end(choices), current) - std::begin(choices));
+  buttons->setData(&value);
+  buttons->select();
+  std::optional<Visibility> result;
+  if (run(dialog) == cmOK) {
+    buttons->getData(&value);
+    result = choices[std::min<std::size_t>(value, std::size(choices) - 1)];
+  }
+  TObject::destroy(dialog);
+  return result;
+}
+
+std::optional<Preferences> askPreferences(const Preferences& current) {
+  TDialog* dialog = makeDialog(52, 10, "Preferences");
+  auto* boxes = new TCheckBoxes(
+      TRect(3, 3, 49, 5), new TSItem("Show ~a~vatars and emoji pictures",
+                                     new TSItem("Use the ~t~erminal's own 16 colors", nullptr)));
+  dialog->insert(boxes);
+  dialog->insert(new TLabel(TRect(2, 2, 30, 3), "~D~isplay", boxes));
+  addOkCancel(dialog);
+  ushort value = ushort((current.showImages ? 1 : 0) | (current.terminalColors ? 2 : 0));
+  boxes->setData(&value);
+  boxes->select();
+  std::optional<Preferences> result;
+  if (run(dialog) == cmOK) result = Preferences{boxes->mark(0), boxes->mark(1)};
+  TObject::destroy(dialog);
+  return result;
+}
+
+HelpWindow::HelpWindow(const TRect& bounds)
+    : TWindowInit(&TWindow::initFrame),
+      ThemedWindow(bounds, "Keyboard Help", wnNoNumber, ui::helpWindow) {
+  TScrollBar* scrollBar = standardScrollBar(sbVertical | sbHandleKeyboard);
+  TRect inner = getExtent();
+  inner.grow(-1, -1);
+  insert(new HelpText(inner, scrollBar));
+}
+
+}  // namespace turbotoot::ui

@@ -209,6 +209,9 @@ TEST_CASE("notifications and search load in the background") {
   f.settle();
   CHECK(f.session.notifications().items.size() == 11);
   CHECK(f.session.notifications().items.front().type == mastodon::NotificationType::Status);
+  CHECK(f.session.unreadNotifications() == 11);
+  f.session.markNotificationsRead();
+  CHECK(f.session.unreadNotifications() == 0);
   CHECK_FALSE(f.session.searchState().loading);
   CHECK(f.session.searchState().query == "#vga");
   CHECK_FALSE(f.session.searchState().results.statuses.empty());

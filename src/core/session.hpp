@@ -82,6 +82,9 @@ class Session {
   const Feed<mastodon::Notification>& notifications() const { return notifications_; }
   void refreshNotifications();
   void loadOlderNotifications();
+  // Counts the loaded notifications newer than when they were last marked read.
+  std::size_t unreadNotifications() const;
+  void markNotificationsRead();
 
   const SearchState& searchState() const { return search_; }
   void search(std::string query);
@@ -135,6 +138,7 @@ class Session {
   std::array<unsigned, 5> timelineGenerations_{};
   Feed<mastodon::Notification> notifications_;
   unsigned notificationGeneration_ = 0;
+  std::string lastReadNotification_;
   SearchState search_;
   unsigned searchGeneration_ = 0;
   std::map<std::string, CachedImage, std::less<>> images_;

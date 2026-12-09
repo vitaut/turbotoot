@@ -32,3 +32,21 @@ file(GLOB sample_data RELATIVE "${PROJECT_SOURCE_DIR}" CONFIGURE_DEPENDS
   "${PROJECT_SOURCE_DIR}/assets/avatars/*.png"
   "${PROJECT_SOURCE_DIR}/assets/emoji/*.png")
 turbotoot_embed_resources(turbotoot_mock BASE_DIR "${PROJECT_SOURCE_DIR}" FILES ${sample_data})
+
+# The Turbo Vision user interface.
+add_executable(turbotoot
+  main.cpp
+  ui/app.cpp
+  ui/art.cpp
+  ui/composer.cpp
+  ui/desktop.cpp
+  ui/dialogs.cpp
+  ui/emoji_dialog.cpp
+  ui/navigator.cpp
+  ui/source.cpp
+  ui/theme.cpp
+  ui/timeline_view.cpp)
+target_compile_definitions(turbotoot PRIVATE TURBOTOOT_VERSION="${PROJECT_VERSION}")
+target_link_libraries(turbotoot PRIVATE
+  turbotoot_core turbotoot_mock turbotoot_warnings tvision::tvision fmt::fmt)
+install(TARGETS turbotoot)

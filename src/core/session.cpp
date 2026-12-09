@@ -151,6 +151,20 @@ void Session::loadOlderNotifications() {
       });
 }
 
+std::size_t Session::unreadNotifications() const {
+  return static_cast<std::size_t>(std::count_if(
+      notifications_.items.begin(), notifications_.items.end(), [this](const auto& n) {
+        return lastReadNotification_.empty() || mastodon::olderId(lastReadNotification_, n.id);
+      }));
+}
+
+void Session::markNotificationsRead() {
+  if (notifications_.items.empty() || lastReadNotification_ == notifications_.items.front().id)
+    return;
+  lastReadNotification_ = notifications_.items.front().id;
+  if (listener_) listener_->notificationsChanged();
+}
+
 void Session::search(std::string query) {
   search_.query = query;
   search_.results = {};
