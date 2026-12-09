@@ -50,13 +50,14 @@ class HalfBlockArt {
 
   struct Cell {
     std::string_view glyph;  // " ", "▀", "▄" or "█".
-    vga::Color foreground;
-    vga::Color background;
+    vga::Index foreground;
+    vga::Index background;
   };
 
   HalfBlockArt() = default;
-  // `pixels` holds columns x (2 * rows) VGA colour indices or `transparent`.
-  HalfBlockArt(int columns, int rows, std::vector<std::int8_t> pixels);
+  // `pixels` holds columns x (2 * rows) vga::palette256 indices or
+  // `transparent`.
+  HalfBlockArt(int columns, int rows, std::vector<std::int16_t> pixels);
 
   int columns() const noexcept { return columns_; }
   int rows() const noexcept { return rows_; }
@@ -66,20 +67,31 @@ class HalfBlockArt {
   int pixel(int x, int y) const;
 
   // Returns how to draw cell (column, row) on top of `background`, which
-  // shows through transparent pixels. The brighter colour goes into the
-  // foreground so that terminals without bright backgrounds still look right.
-  Cell cell(int column, int row, vga::Color background) const;
+  // shows through transparent pixels. Of two text mode colours, the brighter
+  // one goes into the foreground so that terminals without bright
+  // backgrounds still look right.
+  Cell cell(int column, int row, vga::Index background) const;
 
  private:
   int columns_ = 0;
   int rows_ = 0;
-  std::vector<std::int8_t> pixels_;
+  std::vector<std::int16_t> pixels_;
 };
+
+enum class Palette {
+  Text,     // The 16 text mode colours.
+  Mode13h,  // All 256 colours of vga::palette256.
+};
+
+// Returns how many times larger than its own pixels `image` is drawn if it is
+// pixel art enlarged by repeating every pixel in square blocks, and 1 if not.
+int pixelArtScale(const Image& image);
 
 // Converts `image` into `columns` x `rows` cells of half-block art: the image
 // is scaled to fit into columns x (2 * rows) pixels keeping its aspect ratio,
 // centred, and every pixel that is at least half opaque is mapped to the
-// nearest VGA colour. The rest become transparent.
-HalfBlockArt rasterize(const Image& image, int columns, int rows);
+// nearest colour of `palette`. The rest become transparent. Pixel art that
+// fits is scaled by a whole number to stay sharp.
+HalfBlockArt rasterize(const Image& image, int columns, int rows, Palette palette);
 
 }  // namespace turbotoot::image

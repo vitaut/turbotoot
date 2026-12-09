@@ -32,7 +32,7 @@ class ArtCache {
 
  private:
   Session& session_;
-  std::map<std::tuple<std::string, int, int>, image::HalfBlockArt, std::less<>> cache_;
+  std::map<std::tuple<std::string, int, int, image::Palette>, image::HalfBlockArt, std::less<>> cache_;
 };
 
 }  // namespace turbotoot::ui

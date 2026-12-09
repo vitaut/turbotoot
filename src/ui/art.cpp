@@ -19,19 +19,24 @@ void drawArtRow(TDrawBuffer& buffer, int x, const image::HalfBlockArt& art, int 
     const auto cell = art.cell(column, row, background);
     // Turbo Vision treats the BIOS attribute 0 (black on black) as "keep the
     // current colour", so solid black is drawn as a space instead.
-    const bool black = cell.foreground == vga::Black && cell.background == vga::Black;
-    buffer.moveStr(static_cast<ushort>(x + column), black ? " " : cell.glyph,
-                   black ? attr(vga::White, vga::Black) : attr(cell.foreground, cell.background));
+    const vga::Rgb black{};
+    const bool solidBlack =
+        vga::palette256[cell.foreground] == black && vga::palette256[cell.background] == black;
+    buffer.moveStr(static_cast<ushort>(x + column), solidBlack ? " " : cell.glyph,
+                   solidBlack ? attr(vga::White, vga::Black) : paletteAttr(cell.foreground, cell.background));
   }
 }
 
 const image::HalfBlockArt* ArtCache::get(const std::string& url, int columns, int rows) {
   if (!imagesEnabled || url.empty()) return nullptr;
-  const auto key = std::make_tuple(url, columns, rows);
+  // Terminal colours cannot show the rest of the 256.
+  const image::Palette palette =
+      colorMode() == ColorMode::Terminal ? image::Palette::Text : image::Palette::Mode13h;
+  const auto key = std::make_tuple(url, columns, rows, palette);
   if (const auto it = cache_.find(key); it != cache_.end()) return &it->second;
   const image::Image* picture = session_.image(url);
   if (!picture) return nullptr;
-  return &cache_.emplace(key, image::rasterize(*picture, columns, rows)).first->second;
+  return &cache_.emplace(key, image::rasterize(*picture, columns, rows, palette)).first->second;
 }
 
 }  // namespace turbotoot::ui

@@ -33,6 +33,29 @@ TEST_CASE("nearest maps colours onto the VGA palette") {
   CHECK(vga::nearest({180, 180, 180}) == vga::LightGray);
 }
 
+TEST_CASE("the mode 13h palette") {
+  for (std::size_t i = 0; i < vga::palette.size(); ++i) CHECK(vga::palette256[i] == vga::palette[i]);
+  CHECK(vga::palette256[16] == vga::Rgb{0, 0, 0});
+  CHECK(vga::palette256[31] == vga::Rgb{255, 255, 255});
+  CHECK(vga::palette256[32] == vga::Rgb{0, 0, 255});
+  CHECK(vga::palette256[40] == vga::Rgb{255, 0, 0});
+  CHECK(vga::palette256[42] == vga::Rgb{255, 125, 0});
+  CHECK(vga::palette256[44] == vga::Rgb{255, 255, 0});
+  CHECK(vga::palette256[48] == vga::Rgb{0, 255, 0});
+  CHECK(vga::palette256[52] == vga::Rgb{0, 255, 255});
+  CHECK(vga::palette256[104] == vga::Rgb{0, 0, 113});
+  CHECK(vga::palette256[112] == vga::Rgb{113, 0, 0});
+  CHECK(vga::palette256[247] == vga::Rgb{45, 49, 65});
+  for (std::size_t i = 248; i < 256; ++i) CHECK(vga::palette256[i] == vga::Rgb{});
+}
+
+TEST_CASE("nearest256 finds colours the text mode palette lacks") {
+  for (const vga::Rgb& color : vga::palette256) CHECK(vga::palette256[vga::nearest256(color)] == color);
+  CHECK(vga::nearest256(vga::palette[vga::Yellow]) == vga::Yellow);
+  CHECK(vga::nearest256({250, 128, 5}) == 42);
+  CHECK(vga::nearest256({120, 120, 120}) >= 16);
+}
+
 TEST_CASE("decode reads PNG pixels as RGBA") {
   std::string error;
   const auto image = decode(tinyPng, &error);
@@ -81,7 +104,7 @@ TEST_CASE("rasterize turns pixel pairs into half blocks") {
   art.pixels[3] = {255, 255, 255, 255}; // (1,1) white
   art.pixels[4] = {170, 0, 0, 255};     // (0,2) red
   art.pixels[6] = {170, 0, 0, 255};     // (0,3) red
-  const HalfBlockArt cells = rasterize(art, 2, 2);
+  const HalfBlockArt cells = rasterize(art, 2, 2, Palette::Text);
   REQUIRE(cells.columns() == 2);
   REQUIRE(cells.rows() == 2);
 
@@ -108,18 +131,51 @@ TEST_CASE("rasterize puts the brighter colour in the foreground") {
   Image art = solid(1, 2, {});
   art.pixels[0] = {0, 0, 170, 255};    // Dark blue on top.
   art.pixels[1] = {255, 255, 85, 255};  // Yellow below.
-  const auto cell = rasterize(art, 1, 1).cell(0, 0, vga::Black);
+  const auto cell = rasterize(art, 1, 1, Palette::Text).cell(0, 0, vga::Black);
   CHECK(cell.glyph == "\u2584");
   CHECK(cell.foreground == vga::Yellow);
   CHECK(cell.background == vga::Blue);
 }
 
 TEST_CASE("rasterize centres images that do not fill the box") {
-  const HalfBlockArt cells = rasterize(solid(16, 16, {255, 255, 255, 255}), 8, 2);
+  const HalfBlockArt cells = rasterize(solid(16, 16, {255, 255, 255, 255}), 8, 2, Palette::Mode13h);
   // A square image in an 8x4 pixel box becomes 4x4 pixels starting at column 2.
   CHECK(cells.pixel(1, 0) == HalfBlockArt::transparent);
   CHECK(cells.pixel(2, 0) == vga::White);
   CHECK(cells.pixel(5, 3) == vga::White);
   CHECK(cells.pixel(6, 3) == HalfBlockArt::transparent);
-  CHECK(rasterize(Image{}, 8, 4).empty());
+  CHECK(rasterize(Image{}, 8, 4, Palette::Mode13h).empty());
+}
+
+TEST_CASE("rasterize can use all 256 colours") {
+  Image art = solid(1, 2, {});
+  art.pixels[0] = {250, 128, 5, 255};   // Orange, which text mode lacks.
+  art.pixels[1] = {255, 255, 85, 255};  // Yellow.
+  const auto cell = rasterize(art, 1, 1, Palette::Mode13h).cell(0, 0, vga::Blue);
+  CHECK(cell.glyph == "\u2580");
+  CHECK(cell.foreground == 42);
+  CHECK(cell.background == vga::Yellow);
+  CHECK(rasterize(art, 1, 1, Palette::Text).pixel(0, 0) < 16);
+}
+
+TEST_CASE("pixel art stays sharp") {
+  // A 2x2 checkerboard drawn 4 times larger, as the demo's pictures are.
+  Image art = solid(8, 8, {255, 255, 255, 255});
+  for (int y = 0; y < 8; ++y)
+    for (int x = 0; x < 8; ++x)
+      if ((x / 4 + y / 4) % 2 == 1) art.pixels[std::size_t(y * 8 + x)] = {0, 0, 170, 255};
+  CHECK(pixelArtScale(art) == 4);
+  CHECK(pixelArtScale(solid(6, 4, {1, 2, 3, 255})) == 2);
+  Image photo = art;
+  photo.pixels[1] = {254, 255, 255, 255};
+  CHECK(pixelArtScale(photo) == 1);
+
+  // In a 5x5 box, scaling by 2.5 would blur it; it is drawn twice as large.
+  const HalfBlockArt cells = rasterize(art, 5, 3, Palette::Mode13h);
+  CHECK(cells.pixel(0, 0) == HalfBlockArt::transparent);
+  for (int y = 0; y < 4; ++y)
+    for (int x = 0; x < 4; ++x)
+      CHECK(cells.pixel(x, y + 1) == ((x / 2 + y / 2) % 2 == 1 ? vga::Blue : vga::White));
+  CHECK(cells.pixel(4, 1) == HalfBlockArt::transparent);
+  CHECK(cells.pixel(0, 5) == HalfBlockArt::transparent);
 }

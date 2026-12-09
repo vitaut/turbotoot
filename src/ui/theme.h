@@ -22,6 +22,9 @@ ColorMode colorMode();
 
 TColorAttr attr(std::uint8_t bios);
 TColorAttr attr(vga::Color foreground, vga::Color background);
+// Colours of vga::palette256, for pictures. In ColorMode::Terminal only the
+// first 16 can be shown.
+TColorAttr paletteAttr(vga::Index foreground, vga::Index background);
 
 // Turbo Vision's classic application palette in the current colour mode.
 TPalette& applicationPalette();

@@ -24,7 +24,8 @@ a gray menu bar and a function-key status line. It is written in C++20 on top of
   per link, remote mentions without their domain), with visibility and content
   warning settings.
 - A custom emoji picker: a searchable, keyboard-navigable grid of emoji pictures
-  drawn with Unicode half blocks in the 16 VGA colors, with a text-only mode.
+  drawn with Unicode half blocks in the 256 colors of VGA mode 13h, with a
+  text-only mode.
 - Avatars drawn the same way, or as initials in text-only mode.
 - Toot HTML turned into readable text: paragraphs, line breaks, lists, quotes,
   code, mentions, hashtags and shortened links.
@@ -87,7 +88,8 @@ turbotoot opens the instance you used last, or the offline demo the first time.
   that don't draw half blocks well. You can also switch in Edit > Preferences or
   with Alt+M in the emoji picker.
 - `--ansi-colors` uses the terminal's own 16 colors instead of exact VGA ones,
-  for terminals without 24-bit color whose theme is already VGA-like.
+  for terminals without 24-bit color whose theme is already VGA-like. Pictures
+  are then drawn in those 16 colors too.
 - `--latency` sets the simulated round trip of the demo instance (250 ms by
   default), so you can watch toots load.
 
@@ -194,8 +196,10 @@ tools/     Generators for the Unicode tables, sample data and pixel art, and
   break conformance tests. Widths follow `wcwidth()` conventions like Turbo
   Vision's own drawing, so layout and rendering agree.
 - **Pictures** are decoded with stb_image, scaled down by averaging with
-  premultiplied alpha, mapped to the nearest of the 16 VGA colors and drawn two
-  pixels per character cell with `▀` and `▄`.
+  premultiplied alpha, mapped to the nearest color of the default VGA mode 13h
+  palette (the 16 text colors with `--ansi-colors`) and drawn two pixels per
+  character cell with `▀` and `▄`. Pixel art that was enlarged by repeating
+  pixels is only scaled by whole numbers, so it stays sharp.
 - **Colors** are written as BIOS attributes (`0x1F` is white on blue) and turned
   into exact VGA RGB values, which Turbo Vision reduces to 256 or 16 colors when
   the terminal has fewer.

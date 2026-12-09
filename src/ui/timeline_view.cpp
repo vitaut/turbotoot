@@ -18,11 +18,11 @@ namespace {
 
 using mastodon::Status;
 
-constexpr int avatarColumns = 8;
-constexpr int avatarRows = 4;
-constexpr int separatorColumn = 10;
-constexpr int textColumn = 12;
-constexpr int minWidthForAvatars = 36;
+constexpr int avatarColumns = 10;
+constexpr int avatarRows = 5;
+constexpr int separatorColumn = avatarColumns + 2;
+constexpr int textColumn = separatorColumn + 2;
+constexpr int minWidthForAvatars = 38;
 
 std::string count(int n, std::string_view one, std::string_view many) {
   return fmt::format("{} {}", n, n == 1 ? one : many);
@@ -510,11 +510,15 @@ void TimelineView::drawAvatar(TDrawBuffer& b, const Card& card, int row) {
     return;
   }
   if (card.initials.empty()) return;
-  static constexpr std::string_view box[] = {"\u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
-                                             "", "\u2502      \u2502",
-                                             "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2518"};
-  const std::string text =
-      row == 1 ? fmt::format("\u2502 {:^4} \u2502", card.initials) : std::string(box[row]);
+  constexpr int inside = avatarColumns - 2;
+  std::string text;
+  if (row == 0 || row == avatarRows - 1) {
+    text = row == 0 ? "\u250C" : "\u2514";
+    for (int i = 0; i < inside; ++i) text += "\u2500";
+    text += row == 0 ? "\u2510" : "\u2518";
+  } else {
+    text = fmt::format("\u2502{:^{}}\u2502", row == avatarRows / 2 ? card.initials : "", inside);
+  }
   b.moveStr(left, text, attr(colors::dim));
 }
 

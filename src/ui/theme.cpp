@@ -40,6 +40,17 @@ TColorAttr attr(vga::Color foreground, vga::Color background) {
   return TColorAttr(rgb(foreground), rgb(background));
 }
 
+TColorAttr paletteAttr(vga::Index foreground, vga::Index background) {
+  if (currentMode == ColorMode::Terminal)
+    return attr(vga::Color(vga::nearest(vga::palette256[foreground])),
+                vga::Color(vga::nearest(vga::palette256[background])));
+  auto rgb = [](vga::Index index) {
+    const vga::Rgb& c = vga::palette256[index];
+    return TColorRGB(c.r, c.g, c.b);
+  };
+  return TColorAttr(rgb(foreground), rgb(background));
+}
+
 TColorAttr attr(std::uint8_t bios) {
   return attr(vga::Color(bios & 0x0F), vga::Color(bios >> 4));
 }

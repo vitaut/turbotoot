@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <numeric>
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
@@ -77,7 +78,7 @@ Image fit(const Image& image, int maxWidth, int maxHeight) {
                   std::max(1, int(std::lround(image.height * scale))));
 }
 
-HalfBlockArt::HalfBlockArt(int columns, int rows, std::vector<std::int8_t> pixels)
+HalfBlockArt::HalfBlockArt(int columns, int rows, std::vector<std::int16_t> pixels)
     : columns_(columns), rows_(rows), pixels_(std::move(pixels)) {
   pixels_.resize(std::size_t(columns_) * std::size_t(rows_) * 2, transparent);
 }
@@ -87,33 +88,55 @@ int HalfBlockArt::pixel(int x, int y) const {
   return pixels_[std::size_t(y) * std::size_t(columns_) + std::size_t(x)];
 }
 
-HalfBlockArt::Cell HalfBlockArt::cell(int column, int row, vga::Color background) const {
+HalfBlockArt::Cell HalfBlockArt::cell(int column, int row, vga::Index background) const {
   const int top = pixel(column, row * 2), bottom = pixel(column, row * 2 + 1);
   if (top == transparent && bottom == transparent) return {" ", background, background};
-  if (top == transparent) return {"\u2584", vga::Color(bottom), background};
-  if (bottom == transparent) return {"\u2580", vga::Color(top), background};
-  if (top == bottom) return {"\u2588", vga::Color(top), vga::Color(top)};
-  if (vga::isBright(vga::Color(bottom)) && !vga::isBright(vga::Color(top)))
-    return {"\u2584", vga::Color(bottom), vga::Color(top)};
-  return {"\u2580", vga::Color(top), vga::Color(bottom)};
+  if (top == transparent) return {"\u2584", vga::Index(bottom), background};
+  if (bottom == transparent) return {"\u2580", vga::Index(top), background};
+  if (top == bottom) return {"\u2588", vga::Index(top), vga::Index(top)};
+  auto bright = [](int index) { return index < 16 && vga::isBright(vga::Color(index)); };
+  auto dark = [](int index) { return index < 16 && !vga::isBright(vga::Color(index)); };
+  if (bright(bottom) && dark(top)) return {"\u2584", vga::Index(bottom), vga::Index(top)};
+  return {"\u2580", vga::Index(top), vga::Index(bottom)};
 }
 
-HalfBlockArt rasterize(const Image& image, int columns, int rows) {
+int pixelArtScale(const Image& image) {
+  for (int scale = std::gcd(image.width, image.height); scale > 1; --scale) {
+    if (image.width % scale != 0 || image.height % scale != 0) continue;
+    bool blocky = true;
+    for (int y = 0; y < image.height && blocky; ++y)
+      for (int x = 0; x < image.width && blocky; ++x)
+        blocky = image.at(x, y) == image.at(x - x % scale, y - y % scale);
+    if (blocky) return scale;
+  }
+  return 1;
+}
+
+HalfBlockArt rasterize(const Image& image, int columns, int rows, Palette palette) {
   if (image.empty() || columns <= 0 || rows <= 0) return {};
   const int boxWidth = columns, boxHeight = rows * 2;
   const double scale = std::min(double(boxWidth) / image.width, double(boxHeight) / image.height);
-  const int width = std::clamp(int(std::lround(image.width * scale)), 1, boxWidth);
-  const int height = std::clamp(int(std::lround(image.height * scale)), 1, boxHeight);
+  int width = std::clamp(int(std::lround(image.width * scale)), 1, boxWidth);
+  int height = std::clamp(int(std::lround(image.height * scale)), 1, boxHeight);
+  // Pixel art is only scaled by whole numbers, which keeps it sharp.
+  const int artScale = pixelArtScale(image);
+  const int artWidth = image.width / artScale, artHeight = image.height / artScale;
+  if (artScale > 1 && artWidth <= boxWidth && artHeight <= boxHeight) {
+    const int factor = std::min(boxWidth / artWidth, boxHeight / artHeight);
+    width = artWidth * factor;
+    height = artHeight * factor;
+  }
   const Image scaled = resample(image, width, height);
-  std::vector<std::int8_t> pixels(std::size_t(boxWidth) * std::size_t(boxHeight),
+  std::vector<std::int16_t> pixels(std::size_t(boxWidth) * std::size_t(boxHeight),
                                   HalfBlockArt::transparent);
   const int left = (boxWidth - width) / 2, top = (boxHeight - height) / 2;
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
       const Rgba& p = scaled.at(x, y);
-      if (p.a >= 128)
-        pixels[std::size_t(top + y) * std::size_t(boxWidth) + std::size_t(left + x)] =
-            static_cast<std::int8_t>(vga::nearest({p.r, p.g, p.b}));
+      if (p.a < 128) continue;
+      const vga::Rgb color{p.r, p.g, p.b};
+      pixels[std::size_t(top + y) * std::size_t(boxWidth) + std::size_t(left + x)] =
+          palette == Palette::Text ? vga::Index(vga::nearest(color)) : vga::nearest256(color);
     }
   }
   return HalfBlockArt(columns, rows, std::move(pixels));
