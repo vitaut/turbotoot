@@ -7,7 +7,7 @@ Turbo Pascal IDE: a cobalt-blue desktop, overlapping windows with drop shadows,
 a gray menu bar and a function-key status line. It is written in C++20 on top of
 [Turbo Vision](https://github.com/magiblot/tvision).
 
-![turbotoot showing the federated timeline](docs/screenshot.png)
+![turbotoot showing the federated timeline](doc/screenshot.png)
 
 > **Status:** early. turbotoot reads public timelines from any Mastodon
 > instance, and does everything else with an access token you create on your
@@ -35,7 +35,7 @@ a gray menu bar and a function-key status line. It is written in C++20 on top of
   Tile and Cascade, DOS shell, movable, resizable and zoomable windows, full
   keyboard control and mouse support.
 
-![The custom emoji picker](docs/emoji-picker.png)
+![The custom emoji picker](doc/emoji-picker.png)
 
 ## Building
 
@@ -140,7 +140,7 @@ src/net/   HTTP over libcurl.
 src/mock/  The offline demo instance: Mastodon API responses and pixel art
            compiled into the binary.
 src/ui/    Turbo Vision windows, views and dialogs.
-tests/     doctest unit tests for everything in core and mock.
+test/      doctest unit tests for everything in core and mock.
 tools/     Generators for the Unicode tables, sample data and pixel art, and
            the screenshot renderer.
 ```
@@ -205,13 +205,13 @@ tools/     Generators for the Unicode tables, sample data and pixel art, and
 - `tools/gen_sample_data.py` writes the demo instance's API responses to
   `data/mock/`.
 - `tools/screenshot.py` runs turbotoot in a virtual terminal and renders the
-  images in `docs/` (needs `pip install pyte pillow` and a TrueType font).
+  images in `doc/` (needs `pip install pyte pillow` and a TrueType font).
 
 ## License
 
 turbotoot is released under the [MIT License](LICENSE).
 
-`tests/data/GraphemeBreakTest.txt` is © Unicode, Inc. and distributed under
+`test/data/GraphemeBreakTest.txt` is © Unicode, Inc. and distributed under
 the [Unicode License](https://www.unicode.org/license.txt). The screenshots are
 rendered with PxPlus IBM VGA 9x16 by VileR (CC BY-SA 4.0), which is not part of
 this repository.

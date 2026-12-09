@@ -7,7 +7,7 @@ then drawn with a bitmap-style TrueType font such as "PxPlus IBM VGA 9x16"
 from the Ultimate Oldschool PC Font Pack (https://int10h.org/oldschool-pc-fonts/).
 
 Usage:
-    tools/screenshot.py --font PxPlus_IBM_VGA_9x16.ttf --output docs/screenshot.png \\
+    tools/screenshot.py --font PxPlus_IBM_VGA_9x16.ttf --output doc/screenshot.png \\
         [--binary build/src/turbotoot] [--size 100x37] [--script "wait 2; key F6"] \\
         [-- turbotoot arguments]
 
