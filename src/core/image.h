@@ -42,6 +42,15 @@ Image resample(const Image& image, int width, int height);
 // `maxWidth` x `maxHeight`. Images that already fit are returned unchanged.
 Image fit(const Image& image, int maxWidth, int maxHeight);
 
+// Fits `image` into `width` x `height` pixels for a terminal that shows real
+// pixels: larger images are shrunk like fit() does, and pixel art is scaled
+// to a whole multiple of its pixels so that it stays sharp.
+Image fitInto(const Image& image, int width, int height);
+
+// Encodes `image` as a PNG file, without an alpha channel if it is opaque.
+// Returns an empty vector for an empty image.
+std::vector<std::uint8_t> encodePng(const Image& image);
+
 // The characters pictures are drawn with. Each character cell shows a few
 // pixels in at most two colours.
 enum class Blocks {

@@ -15,6 +15,9 @@
 #define STBI_NO_STDIO
 #define STBI_FAILURE_USERMSG
 #include <stb_image.h>
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#define STBI_WRITE_NO_STDIO
+#include <stb_image_write.h>
 
 namespace turbotoot::image {
 namespace {
@@ -201,6 +204,37 @@ Image fit(const Image& image, int maxWidth, int maxHeight) {
   const double scale = std::min(double(maxWidth) / image.width, double(maxHeight) / image.height);
   return resample(image, std::max(1, int(std::lround(image.width * scale))),
                   std::max(1, int(std::lround(image.height * scale))));
+}
+
+Image fitInto(const Image& image, int width, int height) {
+  if (image.empty() || width <= 0 || height <= 0) return {};
+  if (const int artScale = pixelArtScale(image); artScale > 1) {
+    const int artWidth = image.width / artScale, artHeight = image.height / artScale;
+    const int factor = std::min(width / artWidth, height / artHeight);
+    if (factor >= 1) return sampleNearest(image, artWidth * factor, artHeight * factor);
+  }
+  return fit(image, width, height);
+}
+
+std::vector<std::uint8_t> encodePng(const Image& image) {
+  std::vector<std::uint8_t> result;
+  if (image.empty()) return result;
+  const bool opaque = std::all_of(image.pixels.begin(), image.pixels.end(), [](const Rgba& p) { return p.a == 255; });
+  std::vector<std::uint8_t> rgb;
+  if (opaque) {
+    rgb.reserve(image.pixels.size() * 3);
+    for (const Rgba& p : image.pixels) rgb.insert(rgb.end(), {p.r, p.g, p.b});
+  }
+  const int channels = opaque ? 3 : 4;
+  const void* data = opaque ? static_cast<const void*>(rgb.data()) : static_cast<const void*>(image.pixels.data());
+  auto append = [](void* context, void* bytes, int size) {
+    auto& out = *static_cast<std::vector<std::uint8_t>*>(context);
+    const auto* begin = static_cast<const std::uint8_t*>(bytes);
+    out.insert(out.end(), begin, begin + size);
+  };
+  if (!stbi_write_png_to_func(append, &result, image.width, image.height, channels, data, image.width * channels))
+    result.clear();
+  return result;
 }
 
 CellPixels pixelsPerCell(Blocks blocks) noexcept {

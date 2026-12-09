@@ -3,8 +3,8 @@
 #include <optional>
 #include <string>
 
-#include "core/image.h"
 #include "core/model.h"
+#include "ui/art.h"
 #include "ui/theme.h"
 #include "ui/tv.h"
 
@@ -25,10 +25,11 @@ std::optional<std::string> askContentWarning(const std::string& current);
 struct Preferences {
   bool showImages = true;
   bool terminalColors = false;
-  image::Blocks blocks = image::Blocks::Halves;
+  PictureStyle style = PictureStyle::Halves;
 };
 
-std::optional<Preferences> askPreferences(const Preferences& current);
+// `art` draws the preview of the picture styles.
+std::optional<Preferences> askPreferences(const Preferences& current, ArtCache& art);
 
 // The keyboard reference, in a window styled like Turbo Pascal's help.
 class HelpWindow : public ThemedWindow {

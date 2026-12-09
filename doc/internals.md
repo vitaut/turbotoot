@@ -5,8 +5,8 @@
 ```text
 src/core/  Mastodon entities and JSON parsing, the REST API client, Unicode
            tables, wrapping, HTML conversion, image decoding and block
-           rendering, emoji search, the background worker pool and the
-           session state. No UI or network code.
+           rendering, Kitty graphics commands, emoji search, the background
+           worker pool and the session state. No UI or network code.
 src/net/   HTTP over libcurl.
 src/platform/  The keychains, opening the web browser and the settings
            directory.
@@ -64,6 +64,13 @@ tools/     Generators for the Unicode tables, sample data and pixel art, and
   the VGA palette registers (or to the 16 text colors with `--ansi-colors`),
   are closest. Picture viewers of the time loaded such colors into the palette
   for every picture.
+- **Pixels** are shown with the Kitty graphics protocol in terminals that
+  support its Unicode placeholders. turbotoot fits each picture to the pixel
+  size of its box of cells, sends it once as a PNG, and then draws the
+  placeholder character U+10EEEE in the box: the foreground color says which
+  image it is and two combining marks say which row and column of it the cell
+  shows. As the pictures are ordinary characters, Turbo Vision's windows,
+  menus and scrolling cover and move them like any other text.
 - **Colors** are written as BIOS attributes (`0x1F` is white on blue) and turned
   into exact VGA RGB values, which Turbo Vision reduces to 256 or 16 colors when
   the terminal has fewer.
@@ -81,13 +88,14 @@ it.
 | [{fmt}](https://github.com/fmtlib/fmt)          | 12.2.1                      | Formatting           |
 | [nlohmann/json](https://github.com/nlohmann/json) | 3.12.0                    | JSON parsing         |
 | [stb_image](https://github.com/nothings/stb)    | 2.34, commit `6b5799b`      | Image decoding       |
+| [stb_image_write](https://github.com/nothings/stb) | 1.19, commit `6b5799b` | PNG encoding      |
 | [doctest](https://github.com/doctest/doctest)   | 2.5.3                       | Unit tests           |
 | [libcurl](https://curl.se/libcurl/)             | 7.68 or newer, from the system | HTTP              |
 | [libsecret](https://gnome.pages.gitlab.gnome.org/libsecret/) | optional, from the system on Linux | Keyring access |
 
 To build offline, point CMake at local copies of the pinned dependencies with
 `FETCHCONTENT_SOURCE_DIR_<NAME>`, where `<NAME>` is `TVISION`, `NLOHMANN_JSON`,
-`FMT`, `STB` or `DOCTEST`, for example
+`FMT`, `STB`, `STB_WRITE` or `DOCTEST`, for example
 `-DFETCHCONTENT_SOURCE_DIR_TVISION=$HOME/src/tvision`.
 
 ## Regenerating files

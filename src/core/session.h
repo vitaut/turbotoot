@@ -56,12 +56,16 @@ class SessionListener {
 class Session {
  public:
   static constexpr int pageSize = 20;
-  // Downloaded images are scaled down to this many pixels per side.
-  static constexpr int maxImageSize = 32;
+  // Downloaded images are scaled down to this many pixels per side unless
+  // setImageSize() says otherwise.
+  static constexpr int defaultImageSize = 32;
 
   Session(std::shared_ptr<Backend> backend, AsyncRunner& runner);
 
   void setListener(SessionListener* listener) { listener_ = listener; }
+
+  // Sets the size of the images that downloads still to start keep.
+  void setImageSize(int size) { imageSize_ = size; }
 
   // Loads the instance description, the user's account and the custom emojis.
   void start();
@@ -153,6 +157,7 @@ class Session {
   std::shared_ptr<Backend> backend_;
   AsyncRunner& runner_;
   unsigned epoch_ = 0;  // Incremented by connect().
+  int imageSize_ = defaultImageSize;
   SessionListener* listener_ = nullptr;
   mastodon::Instance instance_;
   mastodon::Account account_;

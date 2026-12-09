@@ -8,6 +8,7 @@ add_executable(turbotoot_tests
   test_html.cpp
   test_http.cpp
   test_image.cpp
+  test_kitty.cpp
   test_mastodon_json.cpp
   test_mock_backend.cpp
   test_oauth.cpp

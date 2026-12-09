@@ -312,7 +312,8 @@ namespace {
 // A yellow disk with soft edges.
 const image::Image& disk() {
   static const image::Image picture = [] {
-    constexpr int size = 64, samples = 4;
+    constexpr int size = 256, samples = 2;
+    constexpr double radius = size * 0.47;
     image::Image result{size, size, std::vector<image::Rgba>(size * size)};
     for (int y = 0; y < size; ++y) {
       for (int x = 0; x < size; ++x) {
@@ -321,7 +322,7 @@ const image::Image& disk() {
           for (int sx = 0; sx < samples; ++sx) {
             const double dx = x + (sx + 0.5) / samples - size / 2.0;
             const double dy = y + (sy + 0.5) / samples - size / 2.0;
-            inside += dx * dx + dy * dy <= 30.0 * 30.0;
+            inside += dx * dx + dy * dy <= radius * radius;
           }
         }
         result.pixels[std::size_t(y * size + x)] = {255, 255, 85,
@@ -333,29 +334,35 @@ const image::Image& disk() {
   return picture;
 }
 
-// The disk drawn with the blocks chosen in `choice`, which shows how smooth
-// they are and whether the terminal draws them at all.
-class BlockPreview : public TView {
+// The disk drawn in the style chosen in `choice`, which shows how smooth it
+// is and whether the terminal draws it at all.
+class PicturePreview : public TView {
  public:
-  BlockPreview(const TRect& bounds, TCluster& choice) : TView(bounds), choice_(choice) {}
+  PicturePreview(const TRect& bounds, TCluster& choice, ArtCache& art)
+      : TView(bounds), choice_(choice), art_(art) {
+    eventMask |= evBroadcast;
+  }
 
   void draw() override {
-    int kind = 0;
-    while (kind < 3 && !choice_.mark(kind)) ++kind;
-    const image::Palette palette =
-        colorMode() == ColorMode::Terminal ? image::Palette::Text : image::Palette::Dac;
-    const auto art = image::rasterize(disk(), size.x, size.y, image::Blocks(kind), palette,
-                                      vga::palette[vga::Blue]);
+    int style = 0;
+    while (style < 4 && !choice_.mark(style)) ++style;
+    const Picture* picture = art_.get("turbotoot:disk", disk(), size.x, size.y, vga::Blue, PictureStyle(style));
     TDrawBuffer b;
     for (int y = 0; y < size.y; ++y) {
       b.moveChar(0, ' ', attr(vga::White, vga::Blue), ushort(size.x));
-      if (y < art.rows()) drawArtRow(b, 0, art, y);
+      if (picture) drawPictureRow(b, 0, *picture, y);
       writeLine(0, short(y), short(size.x), 1, b);
     }
   }
 
+  void handleEvent(TEvent& event) override {
+    TView::handleEvent(event);
+    if (event.what == evBroadcast && event.message.command == cmImageLoaded) drawView();
+  }
+
  private:
   TCluster& choice_;
+  ArtCache& art_;
 };
 
 // Radio buttons that redraw a preview of the selected item.
@@ -381,36 +388,40 @@ class PreviewedRadioButtons : public TRadioButtons {
 
 }  // namespace
 
-std::optional<Preferences> askPreferences(const Preferences& current) {
-  TDialog* dialog = makeDialog(52, 17, "Preferences");
+std::optional<Preferences> askPreferences(const Preferences& current, ArtCache& art) {
+  TDialog* dialog = makeDialog(52, 18, "Preferences");
   auto* boxes = new TCheckBoxes(
       TRect(3, 3, 49, 5), new TSItem("Show ~a~vatars and emoji pictures",
                                      new TSItem("Use the ~t~erminal's own 16 colors", nullptr)));
   dialog->insert(boxes);
   dialog->insert(new TLabel(TRect(2, 2, 30, 3), "~D~isplay", boxes));
-  auto* blocks = new PreviewedRadioButtons(
-      TRect(3, 7, 33, 11),
+  auto* styles = new PreviewedRadioButtons(
+      TRect(3, 7, 33, 12),
       new TSItem("~H~alves (every font)",
                  new TSItem("~Q~uadrants",
-                            new TSItem("~S~extants", new TSItem("~O~ctants", nullptr)))));
-  dialog->insert(blocks);
-  dialog->insert(new TLabel(TRect(2, 6, 30, 7), "~B~locks for pictures", blocks));
-  auto* preview = new BlockPreview(TRect(36, 7, 48, 11), *blocks);
+                            new TSItem("~S~extants",
+                                       new TSItem("~O~ctants", new TSItem("~P~ixels (Kitty graphics)", nullptr))))));
+  if (!terminalShowsPixels() && current.style != PictureStyle::Pixels)
+    styles->setButtonState(1 << int(PictureStyle::Pixels), false);
+  dialog->insert(styles);
+  dialog->insert(new TLabel(TRect(2, 6, 30, 7), "Draw pictures ~w~ith", styles));
+  auto* preview = new PicturePreview(TRect(36, 7, 48, 12), *styles, art);
   dialog->insert(preview);
-  blocks->setPreview(preview);
-  dialog->insert(new TStaticText(TRect(3, 11, 49, 13),
+  styles->setPreview(preview);
+  dialog->insert(new TStaticText(TRect(3, 12, 49, 15),
                                  "Finer blocks show more detail. Pick them if\n"
-                                 "the circle on the right looks round."));
+                                 "the circle on the right looks round. Pixels\n"
+                                 "need a terminal like kitty or Ghostty."));
   addOkCancel(dialog);
   ushort value = ushort((current.showImages ? 1 : 0) | (current.terminalColors ? 2 : 0));
   boxes->setData(&value);
-  ushort kind = ushort(current.blocks);
-  blocks->setData(&kind);
+  ushort style = ushort(current.style);
+  styles->setData(&style);
   boxes->select();
   std::optional<Preferences> result;
   if (run(dialog) == cmOK) {
-    blocks->getData(&kind);
-    result = Preferences{boxes->mark(0), boxes->mark(1), image::Blocks(std::min<ushort>(kind, 3))};
+    styles->getData(&style);
+    result = Preferences{boxes->mark(0), boxes->mark(1), PictureStyle(std::min<ushort>(style, 4))};
   }
   TObject::destroy(dialog);
   return result;

@@ -258,8 +258,16 @@ TEST_CASE("images are downloaded once and cached") {
   f.settle();
   const image::Image* cached = f.session.image(url);
   REQUIRE(cached);
-  CHECK(cached->width == Session::maxImageSize);
+  CHECK(cached->width == Session::defaultImageSize);
   CHECK(f.listener.images == std::vector<std::string>{url});
+
+  f.session.setImageSize(16);
+  const std::string other = std::string(MockBackend::mediaBaseUrl) + "emoji/blob_heart.png";
+  f.session.image(other);
+  f.settle();
+  REQUIRE(f.session.image(other));
+  CHECK(f.session.image(other)->width == 16);
+  CHECK(f.session.image(url)->width == Session::defaultImageSize);
 
   const std::string missing = std::string(MockBackend::mediaBaseUrl) + "nope.png";
   f.session.image(missing);

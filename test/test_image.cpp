@@ -69,6 +69,50 @@ TEST_CASE("decode reports invalid data") {
   CHECK_FALSE(decode({}));
 }
 
+TEST_CASE("encodePng writes what decode reads") {
+  const auto image = decode(tinyPng);
+  REQUIRE(image);
+  const std::vector<std::uint8_t> png = encodePng(*image);
+  const auto again = decode(png);
+  REQUIRE(again);
+  CHECK(again->width == 2);
+  CHECK(again->pixels == image->pixels);
+
+  const Image opaque = solid(3, 2, {1, 2, 3, 255});
+  const std::vector<std::uint8_t> rgb = encodePng(opaque);
+  REQUIRE(rgb.size() > 26);
+  CHECK(rgb[25] == 2);  // The IHDR colour type: RGB without alpha.
+  CHECK(decode(rgb)->pixels == opaque.pixels);
+
+  CHECK(encodePng(Image{}).empty());
+}
+
+TEST_CASE("fitInto shrinks photos and enlarges pixel art by whole numbers") {
+  const Image photo = fitInto(solid(400, 200, {9, 9, 9, 255}), 100, 100);
+  CHECK(photo.width == 100);
+  CHECK(photo.height == 50);
+  // A gradient is no pixel art, so it is left to the terminal to enlarge.
+  Image gradient = solid(30, 20, {});
+  for (std::size_t i = 0; i < gradient.pixels.size(); ++i) gradient.pixels[i] = {std::uint8_t(i), 0, 0, 255};
+  const Image small = fitInto(gradient, 100, 100);
+  CHECK(small.width == 30);
+  CHECK(small.height == 20);
+
+  // A 2x2 checkerboard drawn at 4x: 8x8 pixels.
+  Image art = solid(8, 8, {0, 0, 0, 255});
+  for (int y = 0; y < 8; ++y)
+    for (int x = 0; x < 8; ++x)
+      if ((x / 4 + y / 4) % 2) art.pixels[std::size_t(y * 8 + x)] = {255, 255, 255, 255};
+  const Image sharp = fitInto(art, 50, 30);
+  CHECK(sharp.width == 30);
+  CHECK(sharp.height == 30);
+  CHECK(sharp.at(14, 0) == Rgba{0, 0, 0, 255});
+  CHECK(sharp.at(15, 0) == Rgba{255, 255, 255, 255});
+  CHECK(sharp.at(15, 15) == Rgba{0, 0, 0, 255});
+
+  CHECK(fitInto(art, 0, 10).empty());
+}
+
 TEST_CASE("resample averages by covered area and ignores transparent colour") {
   Image checker = solid(2, 1, {});
   checker.pixels[0] = {255, 255, 255, 255};

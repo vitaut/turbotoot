@@ -39,9 +39,10 @@ Options:
                       bookmarks or favourites
   --text-only         show avatars and custom emojis as text, not pictures
   --ansi-colors       use the terminal's 16 colors instead of exact VGA colors
-  --blocks=NAME       draw pictures with halves (the default, in every font),
-                      quadrants, sextants or octants, which show more detail
-                      if the terminal draws them
+  --pictures=STYLE    draw pictures with pixels (the default in kitty and
+                      Ghostty), or with blocks: halves (the default elsewhere,
+                      in every font), or quadrants, sextants or octants, which
+                      show more detail if the terminal draws them
   --latency=MS        simulated latency of the demo instance (default 250)
   --no-mouse          ignore the mouse
   -h, --help          show this help and exit
@@ -63,7 +64,7 @@ struct CommandLine {
   bool demo = false;
   bool textOnly = false;
   bool ansiColors = false;
-  image::Blocks blocks = image::Blocks::Halves;
+  std::optional<ui::PictureStyle> pictureStyle;
   int latencyMs = 250;
 };
 
@@ -77,11 +78,12 @@ std::optional<ui::Source> parseSource(std::string_view name) {
   return std::nullopt;
 }
 
-std::optional<image::Blocks> parseBlocks(std::string_view name) {
-  if (name == "halves") return image::Blocks::Halves;
-  if (name == "quadrants") return image::Blocks::Quadrants;
-  if (name == "sextants") return image::Blocks::Sextants;
-  if (name == "octants") return image::Blocks::Octants;
+std::optional<ui::PictureStyle> parsePictureStyle(std::string_view name) {
+  if (name == "halves") return ui::PictureStyle::Halves;
+  if (name == "quadrants") return ui::PictureStyle::Quadrants;
+  if (name == "sextants") return ui::PictureStyle::Sextants;
+  if (name == "octants") return ui::PictureStyle::Octants;
+  if (name == "pixels") return ui::PictureStyle::Pixels;
   return std::nullopt;
 }
 
@@ -128,13 +130,12 @@ std::variant<CommandLine, int> parse(int argc, char** argv) {
       }
       result.options.startSource = *source;
       result.startSourceGiven = true;
-    } else if (const auto kind = value("--blocks")) {
-      const auto blocks = parseBlocks(*kind);
-      if (!blocks) {
-        fmt::print(stderr, "turbotoot: unknown blocks '{}'\n", *kind);
+    } else if (const auto kind = value("--pictures")) {
+      result.pictureStyle = parsePictureStyle(*kind);
+      if (!result.pictureStyle) {
+        fmt::print(stderr, "turbotoot: unknown picture style '{}'\n", *kind);
         return 2;
       }
-      result.blocks = *blocks;
     } else if (const auto ms = value("--latency")) {
       const auto [end, error] = std::from_chars(ms->data(), ms->data() + ms->size(), result.latencyMs);
       if (error != std::errc() || end != ms->data() + ms->size() || result.latencyMs < 0) {
@@ -201,7 +202,8 @@ int main(int argc, char** argv) {
     commandLine.options.startSource = ui::Source::Local;
 
   ui::setShowImages(!commandLine.textOnly);
-  ui::setPictureBlocks(commandLine.blocks);
+  ui::setPictureStyle(commandLine.pictureStyle.value_or(
+      ui::terminalShowsPixels() ? ui::PictureStyle::Pixels : ui::PictureStyle::Halves));
   ui::setColorMode(commandLine.ansiColors ? ui::ColorMode::Terminal : ui::ColorMode::Vga);
 
   auto* app = new ui::Application(std::move(backend), std::move(commandLine.options));

@@ -290,12 +290,12 @@ const image::Image* Session::image(const std::string& url) {
   auto [it, inserted] = images_.try_emplace(url);
   if (inserted) {
     submit(
-        [url](Backend& backend) {
+        [url, size = imageSize_](Backend& backend) {
           const std::vector<std::uint8_t> bytes = backend.fetchMedia(url);
           std::string error;
           auto decoded = image::decode(bytes, &error);
           if (!decoded) throw ApiError(ErrorKind::Parse, "cannot decode " + url + ": " + error);
-          return image::fit(*decoded, maxImageSize, maxImageSize);
+          return image::fit(*decoded, size, size);
         },
         [this, url](Result<image::Image> result) {
           CachedImage& cached = images_[url];

@@ -106,9 +106,10 @@ Application::Application(std::shared_ptr<Backend> backend, Options appOptions)
       options_(std::move(appOptions)),
       runner_([] { TEventQueue::wakeUp(); }),
       session_(std::move(backend), runner_),
-      art_(session_),
+      art_(session_, runner_, [this] { broadcast(cmImageLoaded); }),
       instance_(options_.instance) {
   refreshPalette();
+  if (terminalShowsPixels() || pictureStyle() == PictureStyle::Pixels) session_.setImageSize(pixelImageSize());
   session_.setListener(this);
   navigator();
   composer();
@@ -233,6 +234,7 @@ void Application::shutDown() {
   if (options_.connector) options_.connector->shutDown();
   runner_.stop();
   session_.setListener(nullptr);
+  art_.clear();
   TApplication::shutDown();
 }
 
@@ -522,10 +524,14 @@ void Application::search() {
 }
 
 void Application::preferences() {
-  const Preferences now{showImages(), colorMode() == ColorMode::Terminal, pictureBlocks()};
-  if (const auto chosen = askPreferences(now)) {
+  const Preferences now{showImages(), colorMode() == ColorMode::Terminal, pictureStyle()};
+  if (const auto chosen = askPreferences(now, art_)) {
     setShowImages(chosen->showImages);
-    setPictureBlocks(chosen->blocks);
+    if (chosen->style != now.style) {
+      // Also frees the terminal's memory for pictures that are not shown any more.
+      art_.clear();
+      setPictureStyle(chosen->style);
+    }
     setColorMode(chosen->terminalColors ? ColorMode::Terminal : ColorMode::Vga);
     redraw();
   }

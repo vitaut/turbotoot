@@ -31,8 +31,9 @@ before posting your first toot.
   drop shadows. Tile, Cascade, Zoom and DOS Shell included at no extra charge.
 - Boost, favourite, bookmark and reply with a single keystroke.
 - A composer that counts characters exactly as Mastodon does.
-- Avatars and custom emoji in block graphics, in up to 262,144 colors
-  (that's every color your VGA DAC can show).
+- Avatars and custom emoji in real pixels in kitty, Ghostty and cmux, and in
+  block graphics elsewhere, in up to 262,144 colors (that's every color your
+  VGA DAC can show).
 - Text in any script, wrapped to Unicode 17.
 - An offline demo instance, for evaluating turbotoot without a modem.
 
@@ -84,7 +85,7 @@ next time. File > Sign out forgets it.
 | `--instance=ADDRESS` | Connect to an instance (signed out: public timelines only)     |
 | `--demo`             | Run the offline demo instance                                  |
 | `--timeline=NAME`    | Start with `home`, `local`, `federated`, `notifications`, `bookmarks` or `favourites` |
-| `--blocks=KIND`      | Draw pictures with `halves` (default), or `quadrants`, `sextants` or `octants` for more detail if your terminal draws them |
+| `--pictures=STYLE`   | Draw pictures with `pixels` (default in kitty and Ghostty), or with block characters: `halves` (default elsewhere), or `quadrants`, `sextants` or `octants` for more detail if your terminal draws them |
 | `--text-only`        | Show shortcodes and initials instead of pictures               |
 | `--ansi-colors`      | Use the terminal's 16 colors instead of exact VGA ones         |
 | `--latency=MS`       | Slow the demo down so you can watch toots load                 |
@@ -116,8 +117,10 @@ To use an access token of your own, set `TURBOTOOT_ACCESS_TOKEN` and pass
   cache for images are planned for a future release.
 - If you signed in with an earlier build, macOS asks once whether "security"
   may use the saved token. Choose Always Allow, or sign out and sign in again.
-- Octants need a terminal that knows Unicode 16. Edit > Preferences shows a
-  preview of each kind of block, so you can see what your terminal draws.
+- Pixels need a terminal that speaks the Kitty graphics protocol with Unicode
+  placeholders, such as kitty, Ghostty or cmux, and not inside tmux or screen.
+  Octants need a terminal that knows Unicode 16. Edit > Preferences shows a
+  preview of each style, so you can see what your terminal draws.
 
 ## 7. COPYRIGHT AND LICENSE
 

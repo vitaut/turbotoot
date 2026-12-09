@@ -20,16 +20,20 @@ FetchContent_Declare(fmt
   URL_HASH SHA256=870a49acec5bcdab236aeea834ebd7f0b8548a7d8cea33c996b6873a37f2d50c
   SYSTEM)
 
-# stb_image v2.34.
+# stb_image v2.34 and stb_image_write v1.19, from the same commit.
 FetchContent_Declare(stb
   URL https://raw.githubusercontent.com/nothings/stb/6b5799bae8a1fe3792691ef4b72ae26434c3e799/stb_image.h
   URL_HASH SHA256=dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020
   DOWNLOAD_NO_EXTRACT TRUE)
+FetchContent_Declare(stb_write
+  URL https://raw.githubusercontent.com/nothings/stb/6b5799bae8a1fe3792691ef4b72ae26434c3e799/stb_image_write.h
+  URL_HASH SHA256=5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b
+  DOWNLOAD_NO_EXTRACT TRUE)
 
-FetchContent_MakeAvailable(tvision nlohmann_json fmt stb)
+FetchContent_MakeAvailable(tvision nlohmann_json fmt stb stb_write)
 
 add_library(stb_image INTERFACE)
-target_include_directories(stb_image SYSTEM INTERFACE "${stb_SOURCE_DIR}")
+target_include_directories(stb_image SYSTEM INTERFACE "${stb_SOURCE_DIR}" "${stb_write_SOURCE_DIR}")
 
 if (TURBOTOOT_BUILD_TESTS)
   FetchContent_Declare(doctest
