@@ -32,6 +32,13 @@ TEST_CASE("parse rejects malformed timestamps") {
   }
 }
 
+TEST_CASE("formatRfc3339 round-trips through parse") {
+  const auto time = parse("2025-01-26T10:24:05Z");
+  REQUIRE(time);
+  CHECK(formatRfc3339(*time) == "2025-01-26T10:24:05.000Z");
+  CHECK(parse(formatRfc3339(*time)) == time);
+}
+
 TEST_CASE("parsed timestamps order chronologically") {
   CHECK(*parse("2025-01-26T09:58:00Z") < *parse("2025-01-26T10:17:00Z"));
   CHECK(*parse("2025-01-26T11:00:00+01:00") == *parse("2025-01-26T10:00:00Z"));

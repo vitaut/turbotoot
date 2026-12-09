@@ -1,12 +1,18 @@
 add_executable(turbotoot_tests
   test_main.cpp
+  test_async_runner.cpp
   test_compose.cpp
+  test_emoji_catalog.cpp
   test_html.cpp
+  test_image.cpp
+  test_mastodon_json.cpp
+  test_mock_backend.cpp
+  test_session.cpp
   test_text_layout.cpp
   test_time_format.cpp
   test_unicode.cpp)
 target_link_libraries(turbotoot_tests PRIVATE
-  turbotoot_core turbotoot_warnings doctest_header fmt::fmt)
+  turbotoot_core turbotoot_mock turbotoot_warnings doctest_header fmt::fmt)
 target_compile_definitions(turbotoot_tests PRIVATE
   TURBOTOOT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 

@@ -69,15 +69,37 @@ std::optional<Timestamp> parse(std::string_view text) {
   return sys_days{date} + hours(*hh) + minutes(*mm) + seconds(ss) - offset;
 }
 
+namespace {
+
+struct CivilTime {
+  int year;
+  unsigned month, day;
+  long hours, minutes, seconds;
+};
+
+CivilTime toCivilUtc(Timestamp time) {
+  using namespace std::chrono;
+  const auto midnight = floor<days>(time);
+  const year_month_day date{midnight};
+  const hh_mm_ss clock{time - midnight};
+  return {static_cast<int>(date.year()), static_cast<unsigned>(date.month()),
+          static_cast<unsigned>(date.day()), long(clock.hours().count()),
+          long(clock.minutes().count()), long(clock.seconds().count())};
+}
+
+}  // namespace
+
+std::string formatRfc3339(Timestamp time) {
+  const CivilTime t = toCivilUtc(time);
+  return fmt::format("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.000Z", t.year, t.month, t.day, t.hours,
+                     t.minutes, t.seconds);
+}
+
 std::string format(Timestamp time, Zone zone) {
   using namespace std::chrono;
   if (zone == Zone::Utc) {
-    const auto midnight = floor<days>(time);
-    const year_month_day date{midnight};
-    const hh_mm_ss clock{time - midnight};
-    return fmt::format("{:04}-{:02}-{:02} {:02}:{:02}", static_cast<int>(date.year()),
-                       static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()),
-                       clock.hours().count(), clock.minutes().count());
+    const CivilTime t = toCivilUtc(time);
+    return fmt::format("{:04}-{:02}-{:02} {:02}:{:02}", t.year, t.month, t.day, t.hours, t.minutes);
   }
   const std::time_t seconds = system_clock::to_time_t(time);
   std::tm local{};

@@ -1,0 +1,14 @@
+{
+ "domain": "turbotoot.example",
+ "title": "turbotoot BBS",
+ "version": "4.3.0 (offline demo)",
+ "source_url": "https://github.com/mastodon/mastodon",
+ "description": "A make-believe instance bundled with turbotoot for offline use.",
+ "configuration": {
+  "statuses": {
+   "max_characters": 500,
+   "max_media_attachments": 4,
+   "characters_reserved_per_url": 23
+  }
+ }
+}

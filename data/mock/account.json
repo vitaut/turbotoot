@@ -1,0 +1,17 @@
+{
+ "id": "1",
+ "username": "sysop",
+ "acct": "sysop",
+ "display_name": "SysOp",
+ "locked": false,
+ "bot": false,
+ "created_at": "2022-11-01T00:00:00.000Z",
+ "note": "<p>Running this BBS since 1992.</p>",
+ "url": "https://turbotoot.example/@sysop",
+ "avatar": "https://media.turbotoot.example/avatars/sysop.png",
+ "avatar_static": "https://media.turbotoot.example/avatars/sysop.png",
+ "followers_count": 107,
+ "following_count": 53,
+ "statuses_count": 1011,
+ "emojis": []
+}

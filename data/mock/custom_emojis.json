@@ -1,0 +1,233 @@
+[
+ {
+  "shortcode": "blob_smile",
+  "url": "https://media.turbotoot.example/emoji/blob_smile.png",
+  "static_url": "https://media.turbotoot.example/emoji/blob_smile.png",
+  "visible_in_picker": true,
+  "category": "Blobs"
+ },
+ {
+  "shortcode": "blob_wink",
+  "url": "https://media.turbotoot.example/emoji/blob_wink.png",
+  "static_url": "https://media.turbotoot.example/emoji/blob_wink.png",
+  "visible_in_picker": true,
+  "category": "Blobs"
+ },
+ {
+  "shortcode": "blob_sad",
+  "url": "https://media.turbotoot.example/emoji/blob_sad.png",
+  "static_url": "https://media.turbotoot.example/emoji/blob_sad.png",
+  "visible_in_picker": true,
+  "category": "Blobs"
+ },
+ {
+  "shortcode": "blob_heart",
+  "url": "https://media.turbotoot.example/emoji/blob_heart.png",
+  "static_url": "https://media.turbotoot.example/emoji/blob_heart.png",
+  "visible_in_picker": true,
+  "category": "Blobs"
+ },
+ {
+  "shortcode": "blob_cool",
+  "url": "https://media.turbotoot.example/emoji/blob_cool.png",
+  "static_url": "https://media.turbotoot.example/emoji/blob_cool.png",
+  "visible_in_picker": true,
+  "category": "Blobs"
+ },
+ {
+  "shortcode": "blob_angry",
+  "url": "https://media.turbotoot.example/emoji/blob_angry.png",
+  "static_url": "https://media.turbotoot.example/emoji/blob_angry.png",
+  "visible_in_picker": true,
+  "category": "Blobs"
+ },
+ {
+  "shortcode": "blob_sleep",
+  "url": "https://media.turbotoot.example/emoji/blob_sleep.png",
+  "static_url": "https://media.turbotoot.example/emoji/blob_sleep.png",
+  "visible_in_picker": true,
+  "category": "Blobs"
+ },
+ {
+  "shortcode": "blob_wow",
+  "url": "https://media.turbotoot.example/emoji/blob_wow.png",
+  "static_url": "https://media.turbotoot.example/emoji/blob_wow.png",
+  "visible_in_picker": true,
+  "category": "Blobs"
+ },
+ {
+  "shortcode": "blobcat",
+  "url": "https://media.turbotoot.example/emoji/blobcat.png",
+  "static_url": "https://media.turbotoot.example/emoji/blobcat.png",
+  "visible_in_picker": true,
+  "category": "Blobs"
+ },
+ {
+  "shortcode": "floppy",
+  "url": "https://media.turbotoot.example/emoji/floppy.png",
+  "static_url": "https://media.turbotoot.example/emoji/floppy.png",
+  "visible_in_picker": true,
+  "category": "Retro"
+ },
+ {
+  "shortcode": "crt",
+  "url": "https://media.turbotoot.example/emoji/crt.png",
+  "static_url": "https://media.turbotoot.example/emoji/crt.png",
+  "visible_in_picker": true,
+  "category": "Retro"
+ },
+ {
+  "shortcode": "joystick",
+  "url": "https://media.turbotoot.example/emoji/joystick.png",
+  "static_url": "https://media.turbotoot.example/emoji/joystick.png",
+  "visible_in_picker": true,
+  "category": "Retro"
+ },
+ {
+  "shortcode": "cassette",
+  "url": "https://media.turbotoot.example/emoji/cassette.png",
+  "static_url": "https://media.turbotoot.example/emoji/cassette.png",
+  "visible_in_picker": true,
+  "category": "Retro"
+ },
+ {
+  "shortcode": "hourglass",
+  "url": "https://media.turbotoot.example/emoji/hourglass.png",
+  "static_url": "https://media.turbotoot.example/emoji/hourglass.png",
+  "visible_in_picker": true,
+  "category": "Retro"
+ },
+ {
+  "shortcode": "cursor",
+  "url": "https://media.turbotoot.example/emoji/cursor.png",
+  "static_url": "https://media.turbotoot.example/emoji/cursor.png",
+  "visible_in_picker": true,
+  "category": "Retro"
+ },
+ {
+  "shortcode": "bsod",
+  "url": "https://media.turbotoot.example/emoji/bsod.png",
+  "static_url": "https://media.turbotoot.example/emoji/bsod.png",
+  "visible_in_picker": true,
+  "category": "Retro"
+ },
+ {
+  "shortcode": "turbo",
+  "url": "https://media.turbotoot.example/emoji/turbo.png",
+  "static_url": "https://media.turbotoot.example/emoji/turbo.png",
+  "visible_in_picker": true,
+  "category": "Retro"
+ },
+ {
+  "shortcode": "dos_prompt",
+  "url": "https://media.turbotoot.example/emoji/dos_prompt.png",
+  "static_url": "https://media.turbotoot.example/emoji/dos_prompt.png",
+  "visible_in_picker": true,
+  "category": "Retro"
+ },
+ {
+  "shortcode": "mastodon",
+  "url": "https://media.turbotoot.example/emoji/mastodon.png",
+  "static_url": "https://media.turbotoot.example/emoji/mastodon.png",
+  "visible_in_picker": true,
+  "category": "Fediverse"
+ },
+ {
+  "shortcode": "fediverse",
+  "url": "https://media.turbotoot.example/emoji/fediverse.png",
+  "static_url": "https://media.turbotoot.example/emoji/fediverse.png",
+  "visible_in_picker": true,
+  "category": "Fediverse"
+ },
+ {
+  "shortcode": "boost",
+  "url": "https://media.turbotoot.example/emoji/boost.png",
+  "static_url": "https://media.turbotoot.example/emoji/boost.png",
+  "visible_in_picker": true,
+  "category": "Fediverse"
+ },
+ {
+  "shortcode": "star",
+  "url": "https://media.turbotoot.example/emoji/star.png",
+  "static_url": "https://media.turbotoot.example/emoji/star.png",
+  "visible_in_picker": true,
+  "category": "Fediverse"
+ },
+ {
+  "shortcode": "heart",
+  "url": "https://media.turbotoot.example/emoji/heart.png",
+  "static_url": "https://media.turbotoot.example/emoji/heart.png",
+  "visible_in_picker": true,
+  "category": "Fediverse"
+ },
+ {
+  "shortcode": "toot",
+  "url": "https://media.turbotoot.example/emoji/toot.png",
+  "static_url": "https://media.turbotoot.example/emoji/toot.png",
+  "visible_in_picker": true,
+  "category": "Fediverse"
+ },
+ {
+  "shortcode": "bookmark",
+  "url": "https://media.turbotoot.example/emoji/bookmark.png",
+  "static_url": "https://media.turbotoot.example/emoji/bookmark.png",
+  "visible_in_picker": true,
+  "category": "Fediverse"
+ },
+ {
+  "shortcode": "coffee",
+  "url": "https://media.turbotoot.example/emoji/coffee.png",
+  "static_url": "https://media.turbotoot.example/emoji/coffee.png",
+  "visible_in_picker": true,
+  "category": "Food"
+ },
+ {
+  "shortcode": "pizza",
+  "url": "https://media.turbotoot.example/emoji/pizza.png",
+  "static_url": "https://media.turbotoot.example/emoji/pizza.png",
+  "visible_in_picker": true,
+  "category": "Food"
+ },
+ {
+  "shortcode": "cookie",
+  "url": "https://media.turbotoot.example/emoji/cookie.png",
+  "static_url": "https://media.turbotoot.example/emoji/cookie.png",
+  "visible_in_picker": true,
+  "category": "Food"
+ },
+ {
+  "shortcode": "fire",
+  "url": "https://media.turbotoot.example/emoji/fire.png",
+  "static_url": "https://media.turbotoot.example/emoji/fire.png",
+  "visible_in_picker": true,
+  "category": "Misc"
+ },
+ {
+  "shortcode": "rocket",
+  "url": "https://media.turbotoot.example/emoji/rocket.png",
+  "static_url": "https://media.turbotoot.example/emoji/rocket.png",
+  "visible_in_picker": true,
+  "category": "Misc"
+ },
+ {
+  "shortcode": "check",
+  "url": "https://media.turbotoot.example/emoji/check.png",
+  "static_url": "https://media.turbotoot.example/emoji/check.png",
+  "visible_in_picker": true,
+  "category": "Misc"
+ },
+ {
+  "shortcode": "cross",
+  "url": "https://media.turbotoot.example/emoji/cross.png",
+  "static_url": "https://media.turbotoot.example/emoji/cross.png",
+  "visible_in_picker": true,
+  "category": "Misc"
+ },
+ {
+  "shortcode": "blobcat_hidden",
+  "url": "https://media.turbotoot.example/emoji/blobcat.png",
+  "static_url": "https://media.turbotoot.example/emoji/blobcat.png",
+  "visible_in_picker": false,
+  "category": "Blobs"
+ }
+]
