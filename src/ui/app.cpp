@@ -308,7 +308,7 @@ void Application::handleEvent(TEvent& event) {
     case cmFocusTimeline: timeline().select(); break;
     case cmFocusComposer: composer().select(); break;
     case cmKeyboardHelp: keyboardHelp(); break;
-    case cmAbout: showAbout(); break;
+    case cmAbout: showAbout(art_); break;
     default: return;
   }
   clearEvent(event);

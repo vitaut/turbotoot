@@ -10,7 +10,8 @@
 
 namespace turbotoot::ui {
 
-void showAbout();
+// `art` draws the logo.
+void showAbout(ArtCache& art);
 void showInstanceInfo(const mastodon::Instance& instance);
 
 // Asks for an instance address and returns it normalized ("mastodon.social").

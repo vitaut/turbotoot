@@ -6,7 +6,8 @@
 src/core/  Mastodon entities and JSON parsing, the REST API client, Unicode
            tables, wrapping, HTML conversion, image decoding and block
            rendering, Kitty graphics commands, emoji search, the background
-           worker pool and the session state. No UI or network code.
+           worker pool, the session state and the logo. No UI or network
+           code.
 src/net/   HTTP over libcurl.
 src/platform/  The keychains, opening the web browser and the settings
            directory.
@@ -103,8 +104,10 @@ To build offline, point CMake at local copies of the pinned dependencies with
 - `tools/gen_unicode_tables.py` rebuilds `src/core/unicode_tables.inc` from the
   Unicode Character Database.
 - `tools/gen_sample_art.py` draws the avatars and emojis in `assets/`.
+- `tools/gen_logo.py` draws `doc/logo.png` from the logo in
+  `src/core/logo.cpp`.
 - `tools/gen_sample_data.py` writes the demo instance's API responses to
   `data/mock/`.
 - `tools/screenshot.py` runs turbotoot in a virtual terminal and renders the
-  images in `doc/` (needs `pip install pyte pillow` and a TrueType font). Pass
+  screenshots in `doc/` (needs `pip install pyte pillow` and a TrueType font). Pass
   `-- --demo` to render the demo instance.

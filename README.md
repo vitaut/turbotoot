@@ -1,3 +1,5 @@
+<p align="center"><img src="doc/logo.png" alt="turbotoot logo: a trumpeting elephant" width="350"></p>
+
 # turbotoot 0.1
 
 **The fediverse in glorious 16 colors.**

@@ -9,6 +9,7 @@ add_executable(turbotoot_tests
   test_http.cpp
   test_image.cpp
   test_kitty.cpp
+  test_logo.cpp
   test_mastodon_json.cpp
   test_mock_backend.cpp
   test_oauth.cpp

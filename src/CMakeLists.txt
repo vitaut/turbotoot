@@ -12,6 +12,7 @@ add_library(turbotoot_core STATIC
   core/http.cpp
   core/image.cpp
   core/kitty.cpp
+  core/logo.cpp
   core/mastodon_json.cpp
   core/model.cpp
   core/oauth.cpp

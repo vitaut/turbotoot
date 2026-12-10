@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/compose.h"
+#include "core/logo.h"
 #include "core/strings.h"
 #include "core/text_layout.h"
 #include "platform/platform.h"
@@ -177,17 +178,50 @@ class HelpText : public TScroller {
   std::vector<std::string> lines_;
 };
 
+// The logo in the chosen picture style, one logo pixel per half cell.
+class LogoView : public TView {
+ public:
+  static constexpr int columns = logo::width, rows = logo::height / 2;
+
+  LogoView(TPoint topLeft, ArtCache& art)
+      : TView(TRect(topLeft.x, topLeft.y, topLeft.x + columns, topLeft.y + rows)), art_(art) {
+    eventMask |= evBroadcast;
+  }
+
+  void draw() override {
+    // Enlarged so that the terminal's pixels keep it sharp.
+    static const image::Image picture = logo::picture(8);
+    const Picture* art = art_.get("turbotoot:logo", picture, size.x, size.y, vga::Blue, pictureStyle());
+    TDrawBuffer b;
+    for (int y = 0; y < size.y; ++y) {
+      b.moveChar(0, ' ', attr(vga::White, vga::Blue), ushort(size.x));
+      if (art) drawPictureRow(b, 0, *art, y);
+      writeLine(0, short(y), short(size.x), 1, b);
+    }
+  }
+
+  void handleEvent(TEvent& event) override {
+    TView::handleEvent(event);
+    if (event.what == evBroadcast && event.message.command == cmImageLoaded) drawView();
+  }
+
+ private:
+  ArtCache& art_;
+};
+
 }  // namespace
 
-void showAbout() {
-  TDialog* dialog = makeDialog(46, 15, "About");
+void showAbout(ArtCache& art) {
+  constexpr int width = LogoView::columns + 12, textTop = LogoView::rows + 3;
+  TDialog* dialog = makeDialog(width, textTop + 9, "About");
+  dialog->insert(new LogoView(TPoint{6, 2}, art));
   dialog->insert(new TStaticText(
-      TRect(3, 2, 43, 11),
-      fmt::format("\003turbotoot\n\003Version {}\n\n\003The fediverse in glorious 16 colors.\n\n"
-                  "\003A Mastodon client for the terminal,\n\003built with Turbo Vision.\n\n"
-                  "\003MIT License",
+      TRect(2, textTop, width - 2, textTop + 5),
+      fmt::format("\003turbotoot {}\n\003The fediverse in glorious 16 colors.\n\n"
+                  "\003A Mastodon client built with Turbo Vision.\n\003MIT License",
                   TURBOTOOT_VERSION)));
-  dialog->insert(new TButton(TRect(18, 12, 28, 14), "O~K~", cmOK, bfDefault));
+  dialog->insert(new TButton(TRect(width / 2 - 5, textTop + 6, width / 2 + 6, textTop + 8), "O~K~", cmOK,
+                             bfDefault));
   run(dialog);
   TObject::destroy(dialog);
 }
