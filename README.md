@@ -24,7 +24,8 @@ before posting your first toot.
 4. Getting started
 5. Hot keys
 6. Last-minute notes
-7. Copyright and license
+7. Troubleshooting
+8. Copyright and license
 
 ## 1. WHAT'S IN TURBOTOOT
 
@@ -38,6 +39,8 @@ before posting your first toot.
   VGA DAC can show).
 - Text in any script, wrapped to Unicode 17.
 - An offline demo instance, for evaluating turbotoot without a modem.
+- Renders toots at speeds previously thought impossible on a 4.77 MHz IBM PC.
+  (Not tested on a 4.77 MHz IBM PC.)
 
 ![The custom emoji picker](doc/emoji-picker.png)
 
@@ -51,6 +54,11 @@ before posting your first toot.
 - CMake 3.25, a C++20 compiler, libcurl 7.68 and, on Linux, ncurses.
   libsecret is optional and keeps your access token in the desktop keyring.
 - Memory: considerably more than 640K.
+- Math coprocessor: not required. turbotoot does no floating-point math on
+  your follower count.
+- Mouse: optional. Microsoft compatible, or any mouse your terminal pretends
+  is one.
+- Modem: 2400 baud or faster. The federated timeline is busy.
 
 ## 3. INSTALLATION
 
@@ -123,10 +131,26 @@ To use an access token of your own, set `TURBOTOOT_ACCESS_TOKEN` and pass
   placeholders, such as kitty, Ghostty or cmux, and not inside tmux or screen.
   Octants need a terminal that knows Unicode 16. Edit > Preferences shows a
   preview of each style, so you can see what your terminal draws.
+- Runtime error 200 on fast machines does not occur, as turbotoot is not
+  written in Turbo Pascal.
 
-## 7. COPYRIGHT AND LICENSE
+## 7. TROUBLESHOOTING
 
-turbotoot is released under the [MIT License](LICENSE).
+**Q: Everything is blue.**\
+A: That is correct.
+
+**Q: How do I edit a toot after posting it?**\
+A: As in 1990, you post a correction.
+
+**Q: Can I turn off the elephant?**\
+A: No.
+
+## 8. COPYRIGHT AND LICENSE
+
+turbotoot is released under the [MIT License](LICENSE). In the spirit of
+Borland's No-Nonsense License Statement: treat turbotoot just like a toot.
+Boost it as often as you like, but don't delete it out from under people.
+
 `test/data/GraphemeBreakTest.txt` is © Unicode, Inc., under the
 [Unicode License](https://www.unicode.org/license.txt). The screenshots use
 PxPlus IBM VGA 9x16 by VileR (CC BY-SA 4.0), which is not part of this
